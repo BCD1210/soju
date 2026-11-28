@@ -1,5 +1,5 @@
 {
- "_note": "One entry per game page under /mac/ (and /ko/mac/ when ko is set). status: verified (we ran it in Soju), untested (not run in Soju yet), blocked (its anti-cheat refuses Wine), native (the publisher ships a Mac version). Only write what was checked; site/mac_games.py builds the pages.",
+ "_note": "One entry per game page under /mac/ (and /ko/mac/ when ko is set). status: verified (we ran it in Soju), soju-works (a player reported it running in Soju; the detail names the issue), untested (not run in Soju yet), blocked (its anti-cheat refuses Wine), native (the publisher ships a Mac version). Only write what was checked; site/mac_games.py builds the pages.",
  "checked": "2026-11-11",
  "games": [
   {
@@ -265,6 +265,18 @@
    "ko": {
     "name": "리그 오브 레전드",
     "detail": "라이엇이 리그 오브 레전드 맥 버전을 냅니다. 그걸 쓰면 되고 소주는 필요 없습니다."
+   }
+  },
+  {
+   "slug": "the-witcher-3-wild-hunt",
+   "name": "The Witcher 3: Wild Hunt",
+   "launcher": "steam",
+   "status": "soju-works",
+   "appid": "292030",
+   "detail": "A player reports the Remastered Steam version running well on an M5 Pro with macOS 27.2 and Soju 1.14.16: a steady 60 FPS (vsync) at the RT Ultra preset, with sound. It needs Direct3D 12 through Apple GPTK 4.0 beta 3, which Soju installs since 1.14.10. REDlauncher crashes, so the player started witcher3.exe from bin/x64_dx12 directly on Soju's CX engine; pressing Play in Steam's DirectX 12 mode has not been confirmed yet. Report: github.com/BCD1210/soju/issues/112",
+   "ko": {
+    "name": "위쳐 3: 와일드 헌트",
+    "detail": "M5 Pro, macOS 27.2, 소주 1.14.16에서 스팀판(Remastered)이 잘 돌아간다는 사용자 제보가 있습니다. RT 울트라에서 60 FPS(수직 동기화) 유지, 소리 정상입니다. Direct3D 12라서 Apple GPTK 4.0 beta 3가 필요하고, 소주 1.14.10부터 설치됩니다. REDlauncher가 꺼져서 제보자는 bin/x64_dx12의 witcher3.exe를 소주의 CX 엔진에서 직접 실행했습니다. 스팀 DirectX 12 모드에서 Play로 되는지는 아직 확인되지 않았습니다. 제보: github.com/BCD1210/soju/issues/112"
    }
   }
  ]
