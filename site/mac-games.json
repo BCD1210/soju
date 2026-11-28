@@ -1,5 +1,5 @@
 {
- "_note": "One entry per game page under /mac/ (and /ko/mac/ when ko is set). status: verified (we ran it in Soju), untested (not run in Soju yet), blocked (its anti-cheat refuses Wine), native (the publisher ships a Mac version). Only write what was checked; site/mac_games.py builds the pages.",
+ "_note": "One entry per game page under /mac/ (and /ko/mac/ when ko is set). status: verified (we ran it in Soju), soju-works (a player reported it running in Soju; the detail names the issue), untested (not run in Soju yet), blocked (its anti-cheat refuses Wine), native (the publisher ships a Mac version). Only write what was checked; site/mac_games.py builds the pages.",
  "checked": "2026-11-11",
  "games": [
   {

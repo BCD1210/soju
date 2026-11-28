@@ -12,10 +12,12 @@ class MacGamePages(unittest.TestCase):
         slugs = [g["slug"] for g in DATA["games"]]
         self.assertEqual(len(slugs), len(set(slugs)))
         for g in DATA["games"]:
-            self.assertIn(g["status"], ("verified", "untested", "blocked", "blocked-online", "native"))
+            self.assertIn(g["status"], ("verified", "soju-works", "untested", "blocked", "blocked-online", "native"))
             self.assertRegex(g["slug"], r"^[a-z0-9-]+$")
             if g["status"] == "verified":
                 self.assertRegex(g.get("verified_on", ""), r"^\d{4}-\d{2}-\d{2}$")
+            if g["status"] == "soju-works":   # a player's report, not our run: the page names the issue
+                self.assertIn("github.com/BCD1210/soju/issues/", g["detail"])
 
     def test_pages_and_sitemap_are_built(self):
         sitemap = (ROOT / "docs/sitemap.xml").read_text()
