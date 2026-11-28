@@ -23,6 +23,13 @@ source "$ROOT/scripts/steam-runtime.sh"
 
 steam_running(){
   pgrep -f "$BASE/cx26-engine-steam/(lib/wine/\.\./\.\./)?bin/wineserver" >/dev/null 2>&1 && return 0
+  # For a Rockstar game play.sh starts Steam in the GPTK bottle on the launcher engine (#236) and writes which
+  # engine to .soju-steam-engine. That engine's wineserver also serves the EA, Rockstar and Ubisoft bottles, so
+  # the mark and the Steam client itself tell whether Steam is open there.
+  local on; on=$(cat "$GPTK/.soju-steam-engine" 2>/dev/null || true)
+  if [ -n "$on" ] && [ "$on" != "$BASE/cx26-engine-steam" ] && pgrep -f 'Steam.steam\.exe' >/dev/null 2>&1; then
+    return 0
+  fi
   ! python3 "$ROOT/scripts/steam-session.py" idle "$STEAM_WINE_ROOT" >/dev/null 2>&1
 }
 

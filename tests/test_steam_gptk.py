@@ -35,6 +35,28 @@ class SteamGPTKTests(unittest.TestCase):
         self.put('steam-gptk-bottle/' + CLIENT)
         self.assertEqual(self.gptk('status').stdout.strip(), 'on')
 
+    def test_off_waits_for_steam_open_on_the_launcher_engine(self):
+        # Steam started for a Rockstar game runs on the launcher engine (#236); switching modes must still see it.
+        self.put('steam-bottle/' + CLIENT)
+        self.put('steam-gptk-bottle/' + CLIENT)
+        self.put('steam-gptk')
+        stub = self.base / 'stub-bin'
+        stub.mkdir()
+        (stub / 'pgrep').write_text('#!/bin/sh\ncase "$*" in *steam*exe*) exit 0 ;; esac\nexit 1\n')
+        (stub / 'pgrep').chmod(0o755)
+        env = dict(os.environ, SOJU_BASE=str(self.base), PATH=f'{stub}:{os.environ["PATH"]}')
+        run = lambda: subprocess.run(['bash', str(ROOT / 'scripts/steam-gptk.sh'), 'off'], env=env,
+                                     capture_output=True, text=True, timeout=60)
+        (self.base / 'steam-gptk-bottle/.soju-steam-engine').write_text(str(self.base / 'cx26-engine-launchers') + '\n')
+        result = run()
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn('quit Steam first', result.stderr)
+        self.assertTrue((self.base / 'steam-gptk').exists())
+        # Steam on the GPTK engine is found by its wineserver instead; the mark alone does not count.
+        (self.base / 'steam-gptk-bottle/.soju-steam-engine').write_text(str(self.base / 'cx26-engine-steam') + '\n')
+        self.assertEqual(run().returncode, 0)
+        self.assertFalse((self.base / 'steam-gptk').exists())
+
     def test_on_needs_steam_installed(self):
         result = self.gptk('on')
         self.assertNotEqual(result.returncode, 0)
