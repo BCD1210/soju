@@ -64,7 +64,7 @@ soju install
 | 오버워치 2 | Steam | ✅ 메인 메뉴, 온라인 | Play를 누르면 Steam이 **DirectX 12 mode**로 알아서 바뀝니다(Stores > Steam, `soju steam-gptk on`). 처음 한 번 배틀넷 계정 연결을 묻습니다. [가이드](https://didimlabs.com/guides/ko/overwatch-2-mac.html) |
 | The Elder Scrolls V: Skyrim Special Edition | Steam | ✅ 인게임 (사용자 제보) | M5 Pro, macOS 27.2, Soju 1.14.8. 대사와 서라운드 소리 확인 ([#95](https://github.com/BCD1210/soju/issues/95)) |
 | Guilt Free (Unity Direct3D 11 게임) | Steam | ✅ 인게임, 창 모드 | [docs/STEAM-GAMES.md](docs/STEAM-GAMES.md) |
-| The Witcher 3 (Remastered) | Steam | 🟡 메뉴까지 (사용자 제보) | Apple GPTK 4.0 beta 3 필요. Soju 1.14.10부터 설치됩니다 ([#112](https://github.com/BCD1210/soju/issues/112)) |
+| The Witcher 3 (Remastered) | Steam | ✅ 게임 플레이 (사용자 제보) | M5 Pro, macOS 27.2, Soju 1.14.16: RT 울트라에서 60 FPS(수직 동기화) 유지, 소리 정상. Apple GPTK 4.0 beta 3 필요(1.14.10부터 설치됨). REDlauncher가 꺼져서 제보자는 CX 엔진에서 `witcher3.exe`를 직접 실행했고, Steam의 DirectX 12 모드로는 아직 해 보지 않았습니다 ([#112](https://github.com/BCD1210/soju/issues/112)) |
 | Diablo II: Resurrected (Steam판) | Steam | 🟡 실행됨 (사용자 제보) | DirectX 12 mode에서. 디스코드에서 사용자가 잘 된다고 알려 줬습니다(2026-11-17). Steam판이 없어 저희가 직접 확인하지는 못했습니다 |
 | Diablo IV (Steam판) | Steam | ✅ 게임 안 (사용자 제보) | M5 Pro 48GB, macOS 27.2.1: 1800×1169에서 약 60 FPS, 레이 트레이싱 작동, 복잡한 장면에서 조금 끊김. 약 5시간 플레이. 1.14.44부터 Play가 DirectX 12 모드를 알아서 켭니다 ([#186](https://github.com/BCD1210/soju/issues/186)) |
 | Diablo II: Resurrected VR (오프라인) | Battle.net | 🧪 시뮬레이터만 확인 | `soju vr setup` 다음 `soju vr play`, [docs/VR.md](docs/VR.md) |
