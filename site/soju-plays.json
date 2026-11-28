@@ -3,32 +3,32 @@
   {
    "game": "battlenet:osi",
    "title": "Diablo II: Resurrected",
-   "players": 16,
-   "minutes": 6160
+   "players": 18,
+   "minutes": 7563
   },
   {
    "game": "epic:fa4240e57a3c46b39f169041b7811293",
    "title": "霍格沃茨之遗",
-   "players": 5,
-   "minutes": 863
+   "players": 6,
+   "minutes": 1128
   },
   {
    "game": "steam:3164500",
    "title": "Schedule I",
+   "players": 6,
+   "minutes": 1024
+  },
+  {
+   "game": "steam:990080",
+   "title": "Hogwarts Legacy",
    "players": 5,
-   "minutes": 471
+   "minutes": 1368
   },
   {
    "game": "steam:250900",
    "title": "The Binding of Isaac: Rebirth",
    "players": 4,
    "minutes": 698
-  },
-  {
-   "game": "steam:990080",
-   "title": "Hogwarts Legacy",
-   "players": 4,
-   "minutes": 615
   },
   {
    "game": "steam:2344520",
@@ -43,40 +43,76 @@
    "minutes": 442
   },
   {
+   "game": "steam:1222140",
+   "title": "Detroit: Become Human",
+   "players": 3,
+   "minutes": 147
+  },
+  {
+   "game": "steam:1599600",
+   "title": "PlateUp!",
+   "players": 3,
+   "minutes": 49
+  },
+  {
+   "game": "battlenet:prometheus",
+   "title": "Overwatch 2",
+   "players": 3,
+   "minutes": 12
+  },
+  {
    "game": "steam:934700",
    "title": "Dead Island 2",
    "players": 2,
-   "minutes": 1692
-  },
-  {
-   "game": "steam:1158160",
-   "title": "Coral Island",
-   "players": 2,
-   "minutes": 1009
+   "minutes": 1976
   },
   {
    "game": "steam:2168680",
    "title": "Nuclear Option",
    "players": 2,
-   "minutes": 847
+   "minutes": 1247
+  },
+  {
+   "game": "steam:1158160",
+   "title": "Coral Island",
+   "players": 2,
+   "minutes": 1059
   },
   {
    "game": "steam:3241660",
    "title": "R.E.P.O.",
    "players": 2,
-   "minutes": 246
+   "minutes": 319
   },
   {
-   "game": "battlenet:s1",
-   "title": "StarCraft: Remastered",
+   "game": "steam:784150",
+   "title": "Workers & Resources: Soviet Republic",
    "players": 2,
-   "minutes": 182
+   "minutes": 316
   },
   {
    "game": "steam:570940",
    "title": "DARK SOULS™: REMASTERED",
    "players": 2,
-   "minutes": 133
+   "minutes": 204
+  },
+  {
+   "game": "steam:1222690",
+   "title": "Dragon Age™ Inquisition",
+   "players": 2,
+   "minutes": 195
+  },
+  {
+   "game": "battlenet:s1",
+   "title": "StarCraft: Remastered",
+   "players": 2,
+   "minutes": 185
+  },
+  {
+   "game": "steam:109600",
+   "title": "Neverwinter",
+   "players": 2,
+   "minutes": 86
   },
   {
    "game": "steam:1224230",
@@ -85,22 +121,34 @@
    "minutes": 19
   },
   {
-   "game": "battlenet:prometheus",
-   "title": "Overwatch 2",
+   "game": "steam:2807960",
+   "title": "Battlefield™ 6",
    "players": 2,
-   "minutes": 9
+   "minutes": 3
   },
   {
    "game": "steam:1658280",
    "title": "Eiyuden Chronicle: Hundred Heroes",
    "players": 1,
-   "minutes": 845
+   "minutes": 1565
+  },
+  {
+   "game": "steam:2142790",
+   "title": "Fields of Mistria",
+   "players": 1,
+   "minutes": 927
   },
   {
    "game": "steam:489830",
    "title": "The Elder Scrolls V: Skyrim Special Edition",
    "players": 1,
-   "minutes": 648
+   "minutes": 812
+  },
+  {
+   "game": "xbox:9MT5NJ5W7B8Z",
+   "title": "Hogwarts Legacy",
+   "players": 1,
+   "minutes": 677
   },
   {
    "game": "steam:4348910",
@@ -109,16 +157,16 @@
    "minutes": 639
   },
   {
-   "game": "steam:2142790",
-   "title": "Fields of Mistria",
-   "players": 1,
-   "minutes": 550
-  },
-  {
    "game": "steam:1223750",
    "title": "Cloud Meadow",
    "players": 1,
    "minutes": 535
+  },
+  {
+   "game": "steam:1876890",
+   "title": "Wandering Sword",
+   "players": 1,
+   "minutes": 482
   },
   {
    "game": "steam:365160",
@@ -130,7 +178,7 @@
    "game": "steam:2835570",
    "title": "Buckshot Roulette",
    "players": 1,
-   "minutes": 300
+   "minutes": 382
   },
   {
    "game": "steam:292410",
@@ -145,28 +193,28 @@
    "minutes": 270
   },
   {
-   "game": "steam:784150",
-   "title": "Workers & Resources: Soviet Republic",
-   "players": 1,
-   "minutes": 257
-  },
-  {
-   "game": "xbox:9MT5NJ5W7B8Z",
-   "title": "Hogwarts Legacy",
-   "players": 1,
-   "minutes": 254
-  },
-  {
    "game": "steam:746850",
    "title": "Cloudpunk",
    "players": 1,
-   "minutes": 185
+   "minutes": 202
+  },
+  {
+   "game": "steam:1030300",
+   "title": "Hollow Knight: Silksong",
+   "players": 1,
+   "minutes": 176
   },
   {
    "game": "steam:4072240",
    "title": "Woman Simulator",
    "players": 1,
    "minutes": 167
+  },
+  {
+   "game": "steam:1705180",
+   "title": "Gunner, HEAT, PC!",
+   "players": 1,
+   "minutes": 140
   },
   {
    "game": "steam:582010",
@@ -187,8 +235,8 @@
    "minutes": 126
   },
   {
-   "game": "steam:1876890",
-   "title": "Wandering Sword",
+   "game": "steam:517630",
+   "title": "Just Cause 4",
    "players": 1,
    "minutes": 125
   },
@@ -209,12 +257,6 @@
    "title": "One-armed cook",
    "players": 1,
    "minutes": 100
-  },
-  {
-   "game": "steam:1705180",
-   "title": "Gunner, HEAT, PC!",
-   "players": 1,
-   "minutes": 88
   },
   {
    "game": "steam:631510",
@@ -247,6 +289,12 @@
    "minutes": 74
   },
   {
+   "game": "steam:1203620",
+   "title": "Enshrouded",
+   "players": 1,
+   "minutes": 74
+  },
+  {
    "game": "steam:361420",
    "title": "ASTRONEER",
    "players": 1,
@@ -265,6 +313,12 @@
    "minutes": 74
   },
   {
+   "game": "steam:3679080",
+   "title": "The Seven Deadly Sins: Origin",
+   "players": 1,
+   "minutes": 73
+  },
+  {
    "game": "steam:374320",
    "title": "DARK SOULS™ III",
    "players": 1,
@@ -275,6 +329,12 @@
    "title": "South Park The Fractured But Whole",
    "players": 1,
    "minutes": 69
+  },
+  {
+   "game": "steam:2878600",
+   "title": "Harry Potter: Quidditch Champions",
+   "players": 1,
+   "minutes": 63
   },
   {
    "game": "steam:312520",
@@ -307,22 +367,22 @@
    "minutes": 56
   },
   {
-   "game": "steam:109600",
-   "title": "Neverwinter",
+   "game": "steam:3285880",
+   "title": "MONOMOON",
    "players": 1,
-   "minutes": 55
+   "minutes": 54
+  },
+  {
+   "game": "steam:1943950",
+   "title": "Escape the Backrooms",
+   "players": 1,
+   "minutes": 53
   },
   {
    "game": "steam:582500",
    "title": "We Were Here",
    "players": 1,
    "minutes": 50
-  },
-  {
-   "game": "steam:1222140",
-   "title": "Detroit: Become Human",
-   "players": 1,
-   "minutes": 47
   },
   {
    "game": "steam:4000",
@@ -391,10 +451,22 @@
    "minutes": 25
   },
   {
+   "game": "steam:234140",
+   "title": "Mad Max",
+   "players": 1,
+   "minutes": 24
+  },
+  {
    "game": "steam:3405340",
    "title": "Megabonk",
    "players": 1,
    "minutes": 24
+  },
+  {
+   "game": "steam:2950340",
+   "title": "LEGO® Harry Potter™ Collection",
+   "players": 1,
+   "minutes": 23
   },
   {
    "game": "steam:1057090",
@@ -439,8 +511,20 @@
    "minutes": 14
   },
   {
+   "game": "steam:1997040",
+   "title": "MARVEL SNAP",
+   "players": 1,
+   "minutes": 14
+  },
+  {
    "game": "steam:2357570",
    "title": "Overwatch®",
+   "players": 1,
+   "minutes": 14
+  },
+  {
+   "game": "steam:2536520",
+   "title": "Diablo II: Resurrected – Infernal Edition",
    "players": 1,
    "minutes": 14
   },
@@ -487,6 +571,12 @@
    "minutes": 12
   },
   {
+   "game": "steam:1174180",
+   "title": "Red Dead Redemption 2",
+   "players": 1,
+   "minutes": 10
+  },
+  {
    "game": "steam:223810",
    "title": "Ys I",
    "players": 1,
@@ -517,20 +607,14 @@
    "minutes": 9
   },
   {
-   "game": "steam:1222690",
-   "title": "Dragon Age™ Inquisition",
-   "players": 1,
-   "minutes": 8
-  },
-  {
    "game": "steam:1248980",
    "title": "Beyond: Two Souls Demo",
    "players": 1,
    "minutes": 8
   },
   {
-   "game": "steam:1599600",
-   "title": "PlateUp!",
+   "game": "xbox:9MWXF3SRD7QN",
+   "title": "BALL x PIT",
    "players": 1,
    "minutes": 8
   },
@@ -553,6 +637,18 @@
    "minutes": 7
   },
   {
+   "game": "steam:1238810",
+   "title": "Battlefield™ V",
+   "players": 1,
+   "minutes": 6
+  },
+  {
+   "game": "steam:1687950",
+   "title": "Persona 5 Royal",
+   "players": 1,
+   "minutes": 6
+  },
+  {
    "game": "steam:227300",
    "title": "Euro Truck Simulator 2",
    "players": 1,
@@ -563,6 +659,12 @@
    "title": "Maneater",
    "players": 1,
    "minutes": 6
+  },
+  {
+   "game": "steam:3564740",
+   "title": "Where Winds Meet",
+   "players": 1,
+   "minutes": 5
   },
   {
    "game": "steam:4968640",
@@ -579,6 +681,12 @@
   {
    "game": "steam:1721470",
    "title": "Poppy Playtime",
+   "players": 1,
+   "minutes": 4
+  },
+  {
+   "game": "steam:19680",
+   "title": "Alice: Madness Returns",
    "players": 1,
    "minutes": 4
   },
@@ -627,6 +735,12 @@
   {
    "game": "steam:270110",
    "title": "Block Story",
+   "players": 1,
+   "minutes": 3
+  },
+  {
+   "game": "steam:976730",
+   "title": "Halo: The Master Chief Collection",
    "players": 1,
    "minutes": 3
   },
