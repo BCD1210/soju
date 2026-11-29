@@ -3,14 +3,14 @@
   {
    "game": "battlenet:osi",
    "title": "Diablo II: Resurrected",
-   "players": 18,
-   "minutes": 7563
+   "players": 19,
+   "minutes": 9850
   },
   {
    "game": "epic:fa4240e57a3c46b39f169041b7811293",
    "title": "霍格沃茨之遗",
    "players": 6,
-   "minutes": 1128
+   "minutes": 1151
   },
   {
    "game": "steam:3164500",
@@ -22,19 +22,37 @@
    "game": "steam:990080",
    "title": "Hogwarts Legacy",
    "players": 5,
-   "minutes": 1368
+   "minutes": 1749
   },
   {
    "game": "steam:250900",
    "title": "The Binding of Isaac: Rebirth",
    "players": 4,
-   "minutes": 698
+   "minutes": 713
+  },
+  {
+   "game": "steam:1222140",
+   "title": "Detroit: Become Human",
+   "players": 4,
+   "minutes": 206
+  },
+  {
+   "game": "steam:1599600",
+   "title": "PlateUp!",
+   "players": 4,
+   "minutes": 64
+  },
+  {
+   "game": "battlenet:prometheus",
+   "title": "Overwatch 2",
+   "players": 4,
+   "minutes": 13
   },
   {
    "game": "steam:2344520",
    "title": "Diablo® IV",
    "players": 3,
-   "minutes": 1982
+   "minutes": 2315
   },
   {
    "game": "steam:1449850",
@@ -43,34 +61,28 @@
    "minutes": 442
   },
   {
-   "game": "steam:1222140",
-   "title": "Detroit: Become Human",
+   "game": "steam:3241660",
+   "title": "R.E.P.O.",
    "players": 3,
-   "minutes": 147
+   "minutes": 320
   },
   {
-   "game": "steam:1599600",
-   "title": "PlateUp!",
+   "game": "steam:1224230",
+   "title": "Detroit: Become Human Demo",
    "players": 3,
-   "minutes": 49
-  },
-  {
-   "game": "battlenet:prometheus",
-   "title": "Overwatch 2",
-   "players": 3,
-   "minutes": 12
+   "minutes": 53
   },
   {
    "game": "steam:934700",
    "title": "Dead Island 2",
    "players": 2,
-   "minutes": 1976
+   "minutes": 2100
   },
   {
    "game": "steam:2168680",
    "title": "Nuclear Option",
    "players": 2,
-   "minutes": 1247
+   "minutes": 1637
   },
   {
    "game": "steam:1158160",
@@ -79,16 +91,34 @@
    "minutes": 1059
   },
   {
-   "game": "steam:3241660",
-   "title": "R.E.P.O.",
-   "players": 2,
-   "minutes": 319
-  },
-  {
    "game": "steam:784150",
    "title": "Workers & Resources: Soviet Republic",
    "players": 2,
-   "minutes": 316
+   "minutes": 855
+  },
+  {
+   "game": "steam:10",
+   "title": "Counter-Strike",
+   "players": 2,
+   "minutes": 461
+  },
+  {
+   "game": "steam:70",
+   "title": "Half-Life",
+   "players": 2,
+   "minutes": 461
+  },
+  {
+   "game": "steam:80",
+   "title": "Counter-Strike: Condition Zero",
+   "players": 2,
+   "minutes": 461
+  },
+  {
+   "game": "steam:4197610",
+   "title": "Librarian: Tidy Up the Arcane Library!",
+   "players": 2,
+   "minutes": 302
   },
   {
    "game": "steam:570940",
@@ -106,19 +136,37 @@
    "game": "battlenet:s1",
    "title": "StarCraft: Remastered",
    "players": 2,
-   "minutes": 185
+   "minutes": 188
+  },
+  {
+   "game": "steam:1422450",
+   "title": "Deadlock",
+   "players": 2,
+   "minutes": 135
   },
   {
    "game": "steam:109600",
    "title": "Neverwinter",
    "players": 2,
-   "minutes": 86
+   "minutes": 91
   },
   {
-   "game": "steam:1224230",
-   "title": "Detroit: Become Human Demo",
+   "game": "steam:648800",
+   "title": "Raft",
    "players": 2,
-   "minutes": 19
+   "minutes": 89
+  },
+  {
+   "game": "steam:440",
+   "title": "Team Fortress 2",
+   "players": 2,
+   "minutes": 44
+  },
+  {
+   "game": "steam:32360",
+   "title": "The Secret of Monkey Island: Special Edition",
+   "players": 2,
+   "minutes": 7
   },
   {
    "game": "steam:2807960",
@@ -130,7 +178,7 @@
    "game": "steam:1658280",
    "title": "Eiyuden Chronicle: Hundred Heroes",
    "players": 1,
-   "minutes": 1565
+   "minutes": 1595
   },
   {
    "game": "steam:2142790",
@@ -142,13 +190,19 @@
    "game": "steam:489830",
    "title": "The Elder Scrolls V: Skyrim Special Edition",
    "players": 1,
-   "minutes": 812
+   "minutes": 916
+  },
+  {
+   "game": "steam:1223750",
+   "title": "Cloud Meadow",
+   "players": 1,
+   "minutes": 862
   },
   {
    "game": "xbox:9MT5NJ5W7B8Z",
    "title": "Hogwarts Legacy",
    "players": 1,
-   "minutes": 677
+   "minutes": 690
   },
   {
    "game": "steam:4348910",
@@ -157,16 +211,16 @@
    "minutes": 639
   },
   {
-   "game": "steam:1223750",
-   "title": "Cloud Meadow",
-   "players": 1,
-   "minutes": 535
-  },
-  {
    "game": "steam:1876890",
    "title": "Wandering Sword",
    "players": 1,
-   "minutes": 482
+   "minutes": 629
+  },
+  {
+   "game": "steam:2536520",
+   "title": "Diablo II: Resurrected – Infernal Edition",
+   "players": 1,
+   "minutes": 391
   },
   {
    "game": "steam:365160",
@@ -181,16 +235,34 @@
    "minutes": 382
   },
   {
+   "game": "steam:2950340",
+   "title": "LEGO® Harry Potter™ Collection",
+   "players": 1,
+   "minutes": 342
+  },
+  {
+   "game": "steam:1468810",
+   "title": "鬼谷八荒 Tale of Immortal",
+   "players": 1,
+   "minutes": 333
+  },
+  {
+   "game": "steam:4594150",
+   "title": "Sir, We Have an Orc Problem",
+   "players": 1,
+   "minutes": 330
+  },
+  {
    "game": "steam:292410",
    "title": "Street Racing Syndicate",
    "players": 1,
    "minutes": 278
   },
   {
-   "game": "steam:4197610",
-   "title": "Librarian: Tidy Up the Arcane Library!",
+   "game": "steam:1030300",
+   "title": "Hollow Knight: Silksong",
    "players": 1,
-   "minutes": 270
+   "minutes": 248
   },
   {
    "game": "steam:746850",
@@ -199,10 +271,10 @@
    "minutes": 202
   },
   {
-   "game": "steam:1030300",
-   "title": "Hollow Knight: Silksong",
+   "game": "steam:517630",
+   "title": "Just Cause 4",
    "players": 1,
-   "minutes": 176
+   "minutes": 173
   },
   {
    "game": "steam:4072240",
@@ -235,14 +307,8 @@
    "minutes": 126
   },
   {
-   "game": "steam:517630",
-   "title": "Just Cause 4",
-   "players": 1,
-   "minutes": 125
-  },
-  {
-   "game": "steam:1422450",
-   "title": "Deadlock",
+   "game": "steam:960990",
+   "title": "Beyond: Two Souls",
    "players": 1,
    "minutes": 109
   },
@@ -253,16 +319,46 @@
    "minutes": 108
   },
   {
+   "game": "steam:550",
+   "title": "Left 4 Dead 2",
+   "players": 1,
+   "minutes": 108
+  },
+  {
    "game": "steam:1977530",
    "title": "One-armed cook",
    "players": 1,
    "minutes": 100
   },
   {
+   "game": "steam:3070070",
+   "title": "TCG Card Shop Simulator",
+   "players": 1,
+   "minutes": 98
+  },
+  {
+   "game": "battlenet:heroes",
+   "title": "Heroes of the Storm",
+   "players": 1,
+   "minutes": 94
+  },
+  {
+   "game": "steam:1943950",
+   "title": "Escape the Backrooms",
+   "players": 1,
+   "minutes": 94
+  },
+  {
    "game": "steam:631510",
    "title": "Devil May Cry HD Collection",
    "players": 1,
    "minutes": 85
+  },
+  {
+   "game": "steam:2878600",
+   "title": "Harry Potter: Quidditch Champions",
+   "players": 1,
+   "minutes": 84
   },
   {
    "game": "steam:3962460",
@@ -277,16 +373,16 @@
    "minutes": 78
   },
   {
+   "game": "xbox:9NDJX252Q5BW",
+   "title": "Moonlighter 2: The Endless Vault",
+   "players": 1,
+   "minutes": 78
+  },
+  {
    "game": "steam:2166060",
    "title": "Amanda the Adventurer",
    "players": 1,
    "minutes": 77
-  },
-  {
-   "game": "steam:10",
-   "title": "Counter-Strike",
-   "players": 1,
-   "minutes": 74
   },
   {
    "game": "steam:1203620",
@@ -297,18 +393,6 @@
   {
    "game": "steam:361420",
    "title": "ASTRONEER",
-   "players": 1,
-   "minutes": 74
-  },
-  {
-   "game": "steam:70",
-   "title": "Half-Life",
-   "players": 1,
-   "minutes": 74
-  },
-  {
-   "game": "steam:80",
-   "title": "Counter-Strike: Condition Zero",
    "players": 1,
    "minutes": 74
   },
@@ -325,16 +409,16 @@
    "minutes": 71
   },
   {
+   "game": "steam:994280",
+   "title": "古剑奇谭三(Gujian3)",
+   "players": 1,
+   "minutes": 71
+  },
+  {
    "game": "steam:488790",
    "title": "South Park The Fractured But Whole",
    "players": 1,
    "minutes": 69
-  },
-  {
-   "game": "steam:2878600",
-   "title": "Harry Potter: Quidditch Champions",
-   "players": 1,
-   "minutes": 63
   },
   {
    "game": "steam:312520",
@@ -345,6 +429,12 @@
   {
    "game": "epic:2a86a842f0fa46d38228b590b9ea3dc5",
    "title": "Bread and Fred",
+   "players": 1,
+   "minutes": 61
+  },
+  {
+   "game": "steam:1213210",
+   "title": "Command & Conquer™ Remastered Collection",
    "players": 1,
    "minutes": 61
   },
@@ -373,12 +463,6 @@
    "minutes": 54
   },
   {
-   "game": "steam:1943950",
-   "title": "Escape the Backrooms",
-   "players": 1,
-   "minutes": 53
-  },
-  {
    "game": "steam:582500",
    "title": "We Were Here",
    "players": 1,
@@ -389,6 +473,18 @@
    "title": "Garry's Mod",
    "players": 1,
    "minutes": 42
+  },
+  {
+   "game": "steam:2231450",
+   "title": "Pizza Tower",
+   "players": 1,
+   "minutes": 39
+  },
+  {
+   "game": "steam:1778820",
+   "title": "TEKKEN 8",
+   "players": 1,
+   "minutes": 36
   },
   {
    "game": "steam:629760",
@@ -463,10 +559,10 @@
    "minutes": 24
   },
   {
-   "game": "steam:2950340",
-   "title": "LEGO® Harry Potter™ Collection",
+   "game": "steam:2840770",
+   "title": "Avatar: Frontiers of Pandora",
    "players": 1,
-   "minutes": 23
+   "minutes": 22
   },
   {
    "game": "steam:1057090",
@@ -519,12 +615,6 @@
   {
    "game": "steam:2357570",
    "title": "Overwatch®",
-   "players": 1,
-   "minutes": 14
-  },
-  {
-   "game": "steam:2536520",
-   "title": "Diablo II: Resurrected – Infernal Edition",
    "players": 1,
    "minutes": 14
   },
@@ -613,6 +703,12 @@
    "minutes": 8
   },
   {
+   "game": "steam:1562700",
+   "title": "SANABI",
+   "players": 1,
+   "minutes": 8
+  },
+  {
    "game": "xbox:9MWXF3SRD7QN",
    "title": "BALL x PIT",
    "players": 1,
@@ -633,6 +729,12 @@
   {
    "game": "steam:1651790",
    "title": "Peripeteia Demo",
+   "players": 1,
+   "minutes": 7
+  },
+  {
+   "game": "steam:2507950",
+   "title": "Delta Force",
    "players": 1,
    "minutes": 7
   },
@@ -697,8 +799,20 @@
    "minutes": 4
   },
   {
+   "game": "steam:860510",
+   "title": "Little Nightmares II",
+   "players": 1,
+   "minutes": 4
+  },
+  {
    "game": "steam:966330",
    "title": "Flower",
+   "players": 1,
+   "minutes": 4
+  },
+  {
+   "game": "xbox:9P30BFHZ1BKN",
+   "title": "Warhammer 40,000: Rogue Trader",
    "players": 1,
    "minutes": 4
   },
