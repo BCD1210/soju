@@ -62,6 +62,7 @@ Tested by us on an M4 Pro with macOS 26.5, unless a row says it is a player's re
 | Diablo IV | Battle.net | ✅ in-game (free trial) | character created and in the first area; sound and frame rate not checked; 97 GB without High-Resolution Assets; [guide](https://didimlabs.com/guides/diablo-4-apple-silicon.html) |
 | Hogwarts Legacy | Epic | ✅ in-game | the "AMD driver" warning at start is harmless |
 | StarCraft: Remastered | Battle.net | ✅ in-game | a match against the computer; multiplayer not tried; [guide](https://didimlabs.com/guides/starcraft-remastered-apple-silicon.html) |
+| Heroes of the Storm | Battle.net | ✅ in-game (player's report) | 60 FPS (vsync) at 1920×1200 Ultra on M3 Ultra, CX engine; headphones connected after the game starts are not used until restart; [#246](https://github.com/BCD1210/soju/issues/246) |
 | Detroit: Become Human (demo) | Steam | ✅ in-game | Mac mini M4 Pro, macOS 26.5. Draws with Vulkan through the MoltenVK in Steam support v6; the first start compiles shaders for a few minutes. Press OK on the "graphics card is not officially supported" warning |
 | Overwatch 2 | Steam | ✅ main menu, online | Play switches Steam to **DirectX 12 mode** by itself (Stores > Steam; `soju steam-gptk on`); the game asks once to connect a Battle.net account; [guide](https://didimlabs.com/guides/overwatch-2-apple-silicon.html) |
 | The Elder Scrolls V: Skyrim Special Edition | Steam | ✅ in-game (player's report) | M5 Pro, macOS 27.2, Soju 1.14.8; dialogue and surround sound confirmed ([#95](https://github.com/BCD1210/soju/issues/95)) |
