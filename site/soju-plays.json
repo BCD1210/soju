@@ -3,8 +3,14 @@
   {
    "game": "battlenet:osi",
    "title": "Diablo II: Resurrected",
-   "players": 19,
-   "minutes": 9850
+   "players": 20,
+   "minutes": 10755
+  },
+  {
+   "game": "steam:3164500",
+   "title": "Schedule I",
+   "players": 8,
+   "minutes": 1698
   },
   {
    "game": "epic:fa4240e57a3c46b39f169041b7811293",
@@ -13,34 +19,40 @@
    "minutes": 1151
   },
   {
-   "game": "steam:3164500",
-   "title": "Schedule I",
+   "game": "steam:3241660",
+   "title": "R.E.P.O.",
    "players": 6,
-   "minutes": 1024
+   "minutes": 441
   },
   {
    "game": "steam:990080",
    "title": "Hogwarts Legacy",
    "players": 5,
-   "minutes": 1749
+   "minutes": 2464
+  },
+  {
+   "game": "steam:1222140",
+   "title": "Detroit: Become Human",
+   "players": 5,
+   "minutes": 274
   },
   {
    "game": "steam:250900",
    "title": "The Binding of Isaac: Rebirth",
    "players": 4,
-   "minutes": 713
+   "minutes": 724
   },
   {
-   "game": "steam:1222140",
-   "title": "Detroit: Become Human",
+   "game": "steam:440",
+   "title": "Team Fortress 2",
    "players": 4,
-   "minutes": 206
+   "minutes": 83
   },
   {
    "game": "steam:1599600",
    "title": "PlateUp!",
    "players": 4,
-   "minutes": 64
+   "minutes": 68
   },
   {
    "game": "battlenet:prometheus",
@@ -52,19 +64,25 @@
    "game": "steam:2344520",
    "title": "Diablo® IV",
    "players": 3,
-   "minutes": 2315
+   "minutes": 2571
+  },
+  {
+   "game": "steam:70",
+   "title": "Half-Life",
+   "players": 3,
+   "minutes": 615
   },
   {
    "game": "steam:1449850",
    "title": "Yu-Gi-Oh!  Master Duel",
    "players": 3,
-   "minutes": 442
+   "minutes": 466
   },
   {
-   "game": "steam:3241660",
-   "title": "R.E.P.O.",
+   "game": "steam:570940",
+   "title": "DARK SOULS™: REMASTERED",
    "players": 3,
-   "minutes": 320
+   "minutes": 210
   },
   {
    "game": "steam:1224230",
@@ -97,34 +115,28 @@
    "minutes": 855
   },
   {
+   "game": "steam:2536520",
+   "title": "Diablo II: Resurrected – Infernal Edition",
+   "players": 2,
+   "minutes": 680
+  },
+  {
    "game": "steam:10",
    "title": "Counter-Strike",
    "players": 2,
-   "minutes": 461
-  },
-  {
-   "game": "steam:70",
-   "title": "Half-Life",
-   "players": 2,
-   "minutes": 461
+   "minutes": 530
   },
   {
    "game": "steam:80",
    "title": "Counter-Strike: Condition Zero",
    "players": 2,
-   "minutes": 461
+   "minutes": 530
   },
   {
    "game": "steam:4197610",
    "title": "Librarian: Tidy Up the Arcane Library!",
    "players": 2,
-   "minutes": 302
-  },
-  {
-   "game": "steam:570940",
-   "title": "DARK SOULS™: REMASTERED",
-   "players": 2,
-   "minutes": 204
+   "minutes": 320
   },
   {
    "game": "steam:1222690",
@@ -157,10 +169,22 @@
    "minutes": 89
   },
   {
-   "game": "steam:440",
-   "title": "Team Fortress 2",
+   "game": "steam:374320",
+   "title": "DARK SOULS™ III",
    "players": 2,
-   "minutes": 44
+   "minutes": 80
+  },
+  {
+   "game": "steam:3564740",
+   "title": "Where Winds Meet",
+   "players": 2,
+   "minutes": 40
+  },
+  {
+   "game": "steam:220",
+   "title": "Half-Life 2",
+   "players": 2,
+   "minutes": 37
   },
   {
    "game": "steam:32360",
@@ -169,8 +193,20 @@
    "minutes": 7
   },
   {
+   "game": "steam:3949040",
+   "title": "RV There Yet?",
+   "players": 2,
+   "minutes": 4
+  },
+  {
    "game": "steam:2807960",
    "title": "Battlefield™ 6",
+   "players": 2,
+   "minutes": 3
+  },
+  {
+   "game": "steam:438100",
+   "title": "VRChat",
    "players": 2,
    "minutes": 3
   },
@@ -178,7 +214,19 @@
    "game": "steam:1658280",
    "title": "Eiyuden Chronicle: Hundred Heroes",
    "players": 1,
-   "minutes": 1595
+   "minutes": 1659
+  },
+  {
+   "game": "steam:1468810",
+   "title": "鬼谷八荒 Tale of Immortal",
+   "players": 1,
+   "minutes": 1278
+  },
+  {
+   "game": "steam:1223750",
+   "title": "Cloud Meadow",
+   "players": 1,
+   "minutes": 1077
   },
   {
    "game": "steam:2142790",
@@ -193,16 +241,22 @@
    "minutes": 916
   },
   {
-   "game": "steam:1223750",
-   "title": "Cloud Meadow",
+   "game": "steam:1876890",
+   "title": "Wandering Sword",
    "players": 1,
-   "minutes": 862
+   "minutes": 729
   },
   {
    "game": "xbox:9MT5NJ5W7B8Z",
    "title": "Hogwarts Legacy",
    "players": 1,
-   "minutes": 690
+   "minutes": 698
+  },
+  {
+   "game": "steam:40970",
+   "title": "Stronghold Crusader HD",
+   "players": 1,
+   "minutes": 649
   },
   {
    "game": "steam:4348910",
@@ -211,16 +265,10 @@
    "minutes": 639
   },
   {
-   "game": "steam:1876890",
-   "title": "Wandering Sword",
+   "game": "steam:2950340",
+   "title": "LEGO® Harry Potter™ Collection",
    "players": 1,
-   "minutes": 629
-  },
-  {
-   "game": "steam:2536520",
-   "title": "Diablo II: Resurrected – Infernal Edition",
-   "players": 1,
-   "minutes": 391
+   "minutes": 507
   },
   {
    "game": "steam:365160",
@@ -235,28 +283,22 @@
    "minutes": 382
   },
   {
-   "game": "steam:2950340",
-   "title": "LEGO® Harry Potter™ Collection",
+   "game": "battlenet:s2",
+   "title": "StarCraft II",
    "players": 1,
-   "minutes": 342
-  },
-  {
-   "game": "steam:1468810",
-   "title": "鬼谷八荒 Tale of Immortal",
-   "players": 1,
-   "minutes": 333
+   "minutes": 360
   },
   {
    "game": "steam:4594150",
    "title": "Sir, We Have an Orc Problem",
    "players": 1,
-   "minutes": 330
+   "minutes": 356
   },
   {
    "game": "steam:292410",
    "title": "Street Racing Syndicate",
    "players": 1,
-   "minutes": 278
+   "minutes": 291
   },
   {
    "game": "steam:1030300",
@@ -271,6 +313,12 @@
    "minutes": 202
   },
   {
+   "game": "steam:3070070",
+   "title": "TCG Card Shop Simulator",
+   "players": 1,
+   "minutes": 188
+  },
+  {
    "game": "steam:517630",
    "title": "Just Cause 4",
    "players": 1,
@@ -283,10 +331,22 @@
    "minutes": 167
   },
   {
+   "game": "steam:1623730",
+   "title": "Palworld",
+   "players": 1,
+   "minutes": 156
+  },
+  {
    "game": "steam:1705180",
    "title": "Gunner, HEAT, PC!",
    "players": 1,
    "minutes": 140
+  },
+  {
+   "game": "steam:394510",
+   "title": "HELLDIVERS™",
+   "players": 1,
+   "minutes": 139
   },
   {
    "game": "steam:582010",
@@ -305,6 +365,12 @@
    "title": "Book Bound Demo",
    "players": 1,
    "minutes": 126
+  },
+  {
+   "game": "battlenet:heroes",
+   "title": "Heroes of the Storm",
+   "players": 1,
+   "minutes": 125
   },
   {
    "game": "steam:960990",
@@ -331,16 +397,10 @@
    "minutes": 100
   },
   {
-   "game": "steam:3070070",
-   "title": "TCG Card Shop Simulator",
+   "game": "steam:3527290",
+   "title": "PEAK",
    "players": 1,
    "minutes": 98
-  },
-  {
-   "game": "battlenet:heroes",
-   "title": "Heroes of the Storm",
-   "players": 1,
-   "minutes": 94
   },
   {
    "game": "steam:1943950",
@@ -401,12 +461,6 @@
    "title": "The Seven Deadly Sins: Origin",
    "players": 1,
    "minutes": 73
-  },
-  {
-   "game": "steam:374320",
-   "title": "DARK SOULS™ III",
-   "players": 1,
-   "minutes": 71
   },
   {
    "game": "steam:994280",
@@ -517,12 +571,6 @@
    "minutes": 28
   },
   {
-   "game": "steam:3527290",
-   "title": "PEAK",
-   "players": 1,
-   "minutes": 28
-  },
-  {
    "game": "steam:1727650",
    "title": "死寂（DeathlyStillness）",
    "players": 1,
@@ -543,6 +591,12 @@
   {
    "game": "epic:05cc03868360490aa4d7138723f4d99e",
    "title": "Jotunnslayer: Hordes of Hel",
+   "players": 1,
+   "minutes": 25
+  },
+  {
+   "game": "steam:219",
+   "title": "Half-Life 2: Demo",
    "players": 1,
    "minutes": 25
   },
@@ -587,6 +641,12 @@
    "title": "Sekiro™: Shadows Die Twice",
    "players": 1,
    "minutes": 19
+  },
+  {
+   "game": "steam:1180660",
+   "title": "Tell Me Why",
+   "players": 1,
+   "minutes": 16
   },
   {
    "game": "steam:100",
@@ -637,12 +697,6 @@
    "minutes": 13
   },
   {
-   "game": "steam:220",
-   "title": "Half-Life 2",
-   "players": 1,
-   "minutes": 12
-  },
-  {
    "game": "steam:340",
    "title": "Half-Life 2: Lost Coast",
    "players": 1,
@@ -683,12 +737,6 @@
    "title": "Clip Out: Backrooms",
    "players": 1,
    "minutes": 10
-  },
-  {
-   "game": "battlenet:s2",
-   "title": "StarCraft II",
-   "players": 1,
-   "minutes": 9
   },
   {
    "game": "steam:552500",
@@ -763,12 +811,6 @@
    "minutes": 6
   },
   {
-   "game": "steam:3564740",
-   "title": "Where Winds Meet",
-   "players": 1,
-   "minutes": 5
-  },
-  {
    "game": "steam:4968640",
    "title": "Japanese Ramen Simulator",
    "players": 1,
@@ -837,6 +879,12 @@
   {
    "game": "steam:1566200",
    "title": "Tape to Tape",
+   "players": 1,
+   "minutes": 3
+  },
+  {
+   "game": "steam:1712830",
+   "title": "Baldi's Basics Classic Remastered",
    "players": 1,
    "minutes": 3
   },
