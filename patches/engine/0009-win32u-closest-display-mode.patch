@@ -1,0 +1,87 @@
+Soju: a display mode change for a size the display lacks takes the closest mode (#248).
+
+Windows games reach the display through DXGI, which looks up the closest supported mode
+before it changes the display. D3DMetal's DXGI passes the game's own size straight to
+ChangeDisplaySettings, and win32u accepts only an exact match, so a fullscreen swap chain at
+a size the display does not have failed with E_FAIL. Heroes of the Storm starts at 1920x1200
+fullscreen on its first run and quit with e_gfxErrorAPIError on a 3440x1440 display.
+
+When the requested mode is not in the display's list, NtUserChangeDisplaySettings now uses
+the supported mode nearest in size (same color depth and orientation, larger before smaller,
+the asked-for or highest refresh rate). CDS_TEST probes still get DISP_CHANGE_BADMODE, so
+games that test modes see the real list.
+
+--- a/dlls/win32u/sysparams.c
++++ b/dlls/win32u/sysparams.c
+@@ -3993,6 +3993,61 @@
+     }
+ 
+     return NULL;
++}
++
++/* Soju: the supported mode closest to the requested size (same color depth when one was asked for).
++ * Windows games get there through DXGI, which looks up the closest mode before it changes the
++ * display; D3DMetal's DXGI passes the game's size straight through, and a size the display does not
++ * have (Heroes of the Storm asks for 1920x1200 on its first start) failed the swap chain. */
++static const DEVMODEW *find_closest_display_mode( const DEVMODEW *modes, const DEVMODEW *devmode )
++{
++    const DEVMODEW *mode, *best = NULL;
++    unsigned int best_score = ~0u, score;
++    int dw, dh;
++
++    if (!(devmode->dmFields & DM_PELSWIDTH) || !(devmode->dmFields & DM_PELSHEIGHT)) return NULL;
++    if (!devmode->dmPelsWidth || !devmode->dmPelsHeight) return NULL;
++
++    for (mode = modes; mode && mode->dmSize; mode = NEXT_DEVMODEW(mode))
++    {
++        if ((mode->dmFields & DM_DISPLAYFLAGS) && (mode->dmDisplayFlags & WINE_DM_UNSUPPORTED))
++            continue;
++        if ((devmode->dmFields & DM_BITSPERPEL) && devmode->dmBitsPerPel && devmode->dmBitsPerPel != mode->dmBitsPerPel)
++            continue;
++        if ((devmode->dmFields & DM_DISPLAYORIENTATION) && devmode->dmDisplayOrientation != mode->dmDisplayOrientation)
++            continue;
++        if ((mode->dmFields & DM_DISPLAYFLAGS) && (mode->dmDisplayFlags & DM_INTERLACED))
++            continue;
++        dw = (int)mode->dmPelsWidth - (int)devmode->dmPelsWidth;
++        dh = (int)mode->dmPelsHeight - (int)devmode->dmPelsHeight;
++        score = abs( dw ) + abs( dh );
++        /* a mode at least as large as asked for is a better fit than a smaller one of the same distance */
++        if (dw < 0 || dh < 0) score += 1;
++        /* among equal sizes, keep the asked-for or highest refresh rate */
++        if (score == best_score && best && !((devmode->dmFields & DM_DISPLAYFREQUENCY) &&
++            mode->dmDisplayFrequency == devmode->dmDisplayFrequency) && mode->dmDisplayFrequency <= best->dmDisplayFrequency)
++            continue;
++        if (score > best_score) continue;
++        best = mode;
++        best_score = score;
++    }
++    return best;
++}
++
++/* Soju: a mode change (not a CDS_TEST probe) for a size the display lacks takes the closest mode. */
++static BOOL use_closest_display_mode( const struct source *source, DEVMODEW *full_mode, DWORD flags )
++{
++    const DEVMODEW *closest;
++    POINTL position = full_mode->dmPosition;
++
++    if ((flags & CDS_TEST) || is_detached_mode( full_mode )) return FALSE;
++    if (!(closest = find_closest_display_mode( source->modes, full_mode ))) return FALSE;
++    WARN( "no %ux%u mode, using %ux%u\n", (UINT)full_mode->dmPelsWidth, (UINT)full_mode->dmPelsHeight,
++          (UINT)closest->dmPelsWidth, (UINT)closest->dmPelsHeight );
++    *full_mode = *closest;
++    full_mode->dmFields |= DM_POSITION;
++    full_mode->dmPosition = position;
++    return TRUE;
+ }
+ 
+ static BOOL source_get_full_mode( const struct source *source, const DEVMODEW *devmode, DEVMODEW *full_mode )
+@@ -4415,7 +4470,8 @@
+ 
+     if (!(source = find_source( devname ))) return DISP_CHANGE_BADPARAM;
+ 
+-    if (!source_get_full_mode( source, devmode, &full_mode )) ret = DISP_CHANGE_BADMODE;
++    if (!source_get_full_mode( source, devmode, &full_mode ) && !use_closest_display_mode( source, &full_mode, flags ))
++        ret = DISP_CHANGE_BADMODE;
+     else if ((flags & CDS_UPDATEREGISTRY) && !source_set_registry_settings( source, &full_mode )) ret = DISP_CHANGE_NOTUPDATED;
+     else if (flags & (CDS_TEST | CDS_NORESET)) ret = DISP_CHANGE_SUCCESSFUL;
+     else ret = apply_display_settings( source, &full_mode, hwnd, flags, lparam );
