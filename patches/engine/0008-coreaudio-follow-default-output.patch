@@ -1,0 +1,141 @@
+Soju: a game's sound follows the macOS default output (#246).
+
+winecoreaudio opens a render stream on the device that was the macOS default output when the
+game started and stays there, so headphones connected later (Bluetooth, USB) are not used until
+the game restarts. A shared-mode render stream opened on the default output now listens for
+changes of kAudioHardwarePropertyDefaultOutputDevice and moves its audio unit to the new
+default device, keeping its format, buffer and position. Streams opened on a device the game
+chose by name stay where they are. SOJU_FOLLOW_DEFAULT_OUTPUT=0 turns it off.
+
+The listener runs on a dispatch queue, a thread Wine did not create, so it writes no Wine
+debug output (that needs a Wine thread and crashes otherwise).
+
+--- a/dlls/winecoreaudio.drv/coreaudio.c
++++ b/dlls/winecoreaudio.drv/coreaudio.c
+@@ -48,6 +48,8 @@
+ #include <AudioToolbox/AudioConverter.h>
+ #include <AudioUnit/AudioUnit.h>
+ #include <os/lock.h>
++#include <dispatch/dispatch.h>
++#include <Block.h>
+ 
+ #undef LoadResource
+ #undef CompareString
+@@ -107,6 +109,10 @@
+      * because Core Audio drops the channels the device lacks. */
+     float fold[2][32];      /* gain of each stream channel into left and right */
+     BYTE *fold_scratch;     /* FOLD_CHUNK frames in the stream's own format */
++
++    /* Soju: a render stream opened on the device that was the macOS default output moves to the
++     * new default output when that changes (headphones connected after the game started). */
++    AudioObjectPropertyListenerBlock default_listener;
+ };
+ 
+ #define FOLD_CHUNK 1024
+@@ -909,8 +915,89 @@
+     if(AudioUnitSetProperty(stream->unit, kAudioDevicePropertyBufferFrameSize, kAudioUnitScope_Global, 0,
+                             &want, sizeof(want)) == noErr)
+         TRACE("I/O buffer %u -> %u frames\n", (unsigned)now, (unsigned)want);
++}
++
++static const AudioObjectPropertyAddress default_output_addr =
++{
++    kAudioHardwarePropertyDefaultOutputDevice,
++    kAudioObjectPropertyScopeGlobal,
++    kAudioObjectPropertyElementMain
++};
++
++/* Default-output changes of every stream are handled one after another on this queue. */
++static dispatch_queue_t default_output_queue(void)
++{
++    static dispatch_queue_t queue;
++    static dispatch_once_t once;
++    dispatch_once(&once, ^{ queue = dispatch_queue_create("soju.coreaudio.default-output", DISPATCH_QUEUE_SERIAL); });
++    return queue;
++}
++
++static AudioDeviceID current_default_output(void)
++{
++    AudioDeviceID id = kAudioObjectUnknown;
++    UInt32 size = sizeof(id);
++
++    if(AudioObjectGetPropertyData(kAudioObjectSystemObject, &default_output_addr, 0, NULL, &size, &id) != noErr)
++        return kAudioObjectUnknown;
++    return id;
++}
++
++/* Runs on default_output_queue, a thread Wine did not create: no Wine debug output here, which
++ * needs a Wine thread. The audio unit is stopped and moved to the new device; the stream keeps
++ * its format, buffer and position, so the client does not notice. The stream lock is not held
++ * across AudioOutputUnitStop, which waits for the render callback that takes it. */
++static void ca_follow_default_output(struct coreaudio_stream *stream)
++{
++    AudioDeviceID id = current_default_output();
++    UInt32 frames = 0, size = sizeof(frames);
++
++    if(id == kAudioObjectUnknown || id == stream->dev_id) return;
++    AudioUnitGetProperty(stream->unit, kAudioDevicePropertyBufferFrameSize, kAudioUnitScope_Global, 0,
++                         &frames, &size);
++    AudioOutputUnitStop(stream->unit);
++    AudioUnitUninitialize(stream->unit);
++    if(AudioUnitSetProperty(stream->unit, kAudioOutputUnitProperty_CurrentDevice,
++                            kAudioUnitScope_Global, 0, &id, sizeof(id)) == noErr){
++        os_unfair_lock_lock(&stream->lock);
++        stream->dev_id = id;
++        os_unfair_lock_unlock(&stream->lock);
++        /* keep the smaller I/O buffer ca_fit_io_buffer chose, if the new device allows it */
++        if(frames)
++            AudioUnitSetProperty(stream->unit, kAudioDevicePropertyBufferFrameSize, kAudioUnitScope_Global, 0,
++                                 &frames, sizeof(frames));
++    }
++    if(AudioUnitInitialize(stream->unit) == noErr)
++        AudioOutputUnitStart(stream->unit);
++}
++
++static void ca_watch_default_output(struct coreaudio_stream *stream)
++{
++    AudioObjectPropertyListenerBlock block;
++
++    if(stream->flow != eRender || stream->share != AUDCLNT_SHAREMODE_SHARED) return;
++    if(getenv("SOJU_FOLLOW_DEFAULT_OUTPUT") && !strcmp(getenv("SOJU_FOLLOW_DEFAULT_OUTPUT"), "0")) return;
++    if(stream->dev_id == kAudioObjectUnknown || stream->dev_id != current_default_output()) return;
++
++    block = Block_copy(^(UInt32 n, const AudioObjectPropertyAddress *addrs){ ca_follow_default_output(stream); });
++    if(AudioObjectAddPropertyListenerBlock(kAudioObjectSystemObject, &default_output_addr,
++                                           default_output_queue(), block) == noErr)
++        stream->default_listener = block;
++    else
++        Block_release(block);
+ }
+ 
++static void ca_unwatch_default_output(struct coreaudio_stream *stream)
++{
++    if(!stream->default_listener) return;
++    AudioObjectRemovePropertyListenerBlock(kAudioObjectSystemObject, &default_output_addr,
++                                           default_output_queue(), stream->default_listener);
++    /* A change that was already queued finishes before the stream goes away. */
++    dispatch_sync(default_output_queue(), ^{});
++    Block_release(stream->default_listener);
++    stream->default_listener = NULL;
++}
++
+ static NTSTATUS unix_create_stream(void *args)
+ {
+     struct create_stream_params *params = args;
+@@ -1012,6 +1099,7 @@
+         stream->cap_bufsize_frames = muldiv(params->duration, stream->dev_desc.mSampleRate, 10000000);
+         stream->cap_buffer = malloc(stream->cap_bufsize_frames * stream->fmt->nBlockAlign);
+     }
++    ca_watch_default_output(stream);
+     params->result = S_OK;
+ 
+ end:
+@@ -1040,6 +1128,8 @@
+         NtWaitForSingleObject(params->timer_thread, FALSE, NULL);
+         NtClose(params->timer_thread);
+     }
++
++    ca_unwatch_default_output(stream);
+ 
+     if(stream->unit){
+         AudioOutputUnitStop(stream->unit);

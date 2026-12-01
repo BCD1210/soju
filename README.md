@@ -21,7 +21,7 @@ Soju installs the official Windows launchers for **Battle.net, Steam, Epic Games
 </tr>
 </table>
 
-**[Download Soju 1.14.56 for Mac](https://github.com/BCD1210/soju/releases/download/v1.14.56/Soju-1.14.56-macos-arm64.zip)**, or install from the terminal:
+**[Download Soju 1.14.57 for Mac](https://github.com/BCD1210/soju/releases/download/v1.14.57/Soju-1.14.57-macos-arm64.zip)**, or install from the terminal:
 
 ```bash
 brew install BCD1210/soju/soju
@@ -62,7 +62,7 @@ Tested by us on an M4 Pro with macOS 26.5, unless a row says it is a player's re
 | Diablo IV | Battle.net | ✅ in-game (free trial) | character created and in the first area; sound and frame rate not checked; 97 GB without High-Resolution Assets; [guide](https://didimlabs.com/guides/diablo-4-apple-silicon.html) |
 | Hogwarts Legacy | Epic | ✅ in-game | the "AMD driver" warning at start is harmless |
 | StarCraft: Remastered | Battle.net | ✅ in-game | a match against the computer; multiplayer not tried; [guide](https://didimlabs.com/guides/starcraft-remastered-apple-silicon.html) |
-| Heroes of the Storm | Battle.net | ✅ in-game (player's report) | 60 FPS (vsync) at 1920×1200 Ultra on M3 Ultra, CX engine; headphones connected after the game starts are not used until restart; [#246](https://github.com/BCD1210/soju/issues/246) |
+| Heroes of the Storm | Battle.net | ✅ in-game (player's report) | 60 FPS (vsync) at 1920×1200 Ultra on M3 Ultra, CX engine; headphones connected while the game runs are used from Soju 1.14.57 (engine v1.11); [#246](https://github.com/BCD1210/soju/issues/246) |
 | Detroit: Become Human (demo) | Steam | ✅ in-game | Mac mini M4 Pro, macOS 26.5. Draws with Vulkan through the MoltenVK in Steam support v6; the first start compiles shaders for a few minutes. Press OK on the "graphics card is not officially supported" warning |
 | Overwatch 2 | Steam | ✅ main menu, online | Play switches Steam to **DirectX 12 mode** by itself (Stores > Steam; `soju steam-gptk on`); the game asks once to connect a Battle.net account; [guide](https://didimlabs.com/guides/overwatch-2-apple-silicon.html) |
 | The Elder Scrolls V: Skyrim Special Edition | Steam | ✅ in-game (player's report) | M5 Pro, macOS 27.2, Soju 1.14.8; dialogue and surround sound confirmed ([#95](https://github.com/BCD1210/soju/issues/95)) |
@@ -100,7 +100,7 @@ soju install     # then: soju battlenet / soju d2r / soju steam / soju epic / so
 
 The installer asks which launchers you want **before downloading anything**. Steam-only installs skip the CX engine and Apple GPTK. Steam rendering components are downloaded with SHA-256 verification and installed in a Soju-owned Wine 11.0 runtime. Battle.net, Epic and GOG use the shared CX engine and your separately downloaded Apple GPTK. Each official client keeps its own bottle and shortcut in `~/Applications`.
 
-[Download Soju for Mac](https://github.com/BCD1210/soju/releases/download/v1.14.56/Soju-1.14.56-macos-arm64.zip): the native desktop preview includes installed and owned games, store search, favorites, game launching and platform management. See [desktop setup and requirements](docs/DESKTOP.md).
+[Download Soju for Mac](https://github.com/BCD1210/soju/releases/download/v1.14.57/Soju-1.14.57-macos-arm64.zip): the native desktop preview includes installed and owned games, store search, favorites, game launching and platform management. See [desktop setup and requirements](docs/DESKTOP.md).
 
 ## Everyday commands
 

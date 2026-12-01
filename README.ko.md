@@ -19,7 +19,7 @@ Soju는 M1 이후 맥에 **Battle.net·Steam·Epic Games·GOG GALAXY·EA 앱·Ro
 </tr>
 </table>
 
-**[Soju 1.14.56 맥 앱 받기](https://github.com/BCD1210/soju/releases/download/v1.14.56/Soju-1.14.56-macos-arm64.zip)**, 또는 터미널에서 설치:
+**[Soju 1.14.57 맥 앱 받기](https://github.com/BCD1210/soju/releases/download/v1.14.57/Soju-1.14.57-macos-arm64.zip)**, 또는 터미널에서 설치:
 
 ```bash
 brew install BCD1210/soju/soju
@@ -60,7 +60,7 @@ soju install
 | 디아블로 4 | Battle.net | ✅ 인게임 (무료 체험판) | 캐릭터 생성, 첫 지역 진입까지 확인. 소리와 프레임은 미확인. 고해상도 에셋 제외 97GB. [가이드](https://didimlabs.com/guides/ko/diablo-4-mac.html) |
 | Hogwarts Legacy | Epic | ✅ 인게임 | 시작할 때 뜨는 "AMD 드라이버" 경고는 무시해도 됩니다 |
 | StarCraft: Remastered | Battle.net | ✅ 인게임 | 컴퓨터 상대 대전까지 확인, 멀티플레이는 미확인, [가이드](https://didimlabs.com/guides/ko/starcraft-mac.html) |
-| Heroes of the Storm | Battle.net | ✅ 인게임 (사용자 제보) | M3 Ultra에서 1920×1200 울트라 60 FPS(수직동기), CX 엔진. 게임 실행 후 연결한 헤드폰은 재시작 전까지 안 잡힘, [#246](https://github.com/BCD1210/soju/issues/246) |
+| Heroes of the Storm | Battle.net | ✅ 인게임 (사용자 제보) | M3 Ultra에서 1920×1200 울트라 60 FPS(수직동기), CX 엔진. 게임 중에 연결한 헤드폰도 소주 1.14.57(엔진 v1.11)부터 바로 잡힘, [#246](https://github.com/BCD1210/soju/issues/246) |
 | 디트로이트: 비컴 휴먼 (데모) | Steam | ✅ 인게임 | 맥 미니 M4 Pro, macOS 26.5. Steam 지원 v6의 MoltenVK로 Vulkan을 그립니다. 처음 실행할 때 셰이더 준비에 몇 분 걸립니다. "그래픽카드가 공식 지원되지 않는다" 경고는 OK를 누르면 됩니다 |
 | 오버워치 2 | Steam | ✅ 메인 메뉴, 온라인 | Play를 누르면 Steam이 **DirectX 12 mode**로 알아서 바뀝니다(Stores > Steam, `soju steam-gptk on`). 처음 한 번 배틀넷 계정 연결을 묻습니다. [가이드](https://didimlabs.com/guides/ko/overwatch-2-mac.html) |
 | The Elder Scrolls V: Skyrim Special Edition | Steam | ✅ 인게임 (사용자 제보) | M5 Pro, macOS 27.2, Soju 1.14.8. 대사와 서라운드 소리 확인 ([#95](https://github.com/BCD1210/soju/issues/95)) |
@@ -98,7 +98,7 @@ soju install     # 이후: soju battlenet / soju d2r / soju steam / soju epic / 
 
 설치기는 **다운로드 전에 원하는 런처부터 선택**합니다. Steam만 선택하면 CX 엔진과 애플 GPTK를 받지 않습니다. Steam 그래픽 구성요소는 SHA-256으로 검증한 뒤 Soju 전용 Wine 11.0 환경에 자동으로 설치합니다. Battle.net·Epic·GOG는 공통 CX 엔진과 사용자가 별도로 받은 애플 GPTK를 사용합니다. 각 런처의 보틀·로그인·게임은 독립적으로 유지합니다.
 
-[Soju 맥 앱 다운로드](https://github.com/BCD1210/soju/releases/download/v1.14.56/Soju-1.14.56-macos-arm64.zip): 네이티브 앱 프리뷰에서 설치된 게임과 보유 게임, 스토어 검색, 즐겨찾기, 게임 실행, 플랫폼 관리를 한 화면에서 다룰 수 있습니다. [설치 안내와 요구 사항](docs/DESKTOP.md)을 확인해 주세요.
+[Soju 맥 앱 다운로드](https://github.com/BCD1210/soju/releases/download/v1.14.57/Soju-1.14.57-macos-arm64.zip): 네이티브 앱 프리뷰에서 설치된 게임과 보유 게임, 스토어 검색, 즐겨찾기, 게임 실행, 플랫폼 관리를 한 화면에서 다룰 수 있습니다. [설치 안내와 요구 사항](docs/DESKTOP.md)을 확인해 주세요.
 
 ## 일상 명령
 
