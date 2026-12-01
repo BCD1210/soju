@@ -21,8 +21,8 @@ say(){ printf '\n\033[1m%s\033[0m\n' "$*"; }
 
 # The prebuilt engine is pinned: a new engine release only reaches users once
 # these two lines (here and in scripts/update.sh) name it.
-ENGINE_TAG="engine-v1.11"
-ENGINE_SHA256="f2673d1a89283abc19d6f5399868d2144f795b972b8ff9cdb870920eab0be963"
+ENGINE_TAG="engine-v1.12"
+ENGINE_SHA256="be2314cb36f937c0f24bcd5aab4ec7e3dc86badfad7845b9d4a17d173b60b8fb"
 ENGINE_URL="https://github.com/$REPO/releases/download/$ENGINE_TAG/wine-engine-x86_64.tar.xz"
 
 # Download to a .part file and keep it only when its SHA-256 matches.

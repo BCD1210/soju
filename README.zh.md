@@ -19,7 +19,7 @@ Soju 在 M1 及更新的 Mac 上安装 **Battle.net、Steam、Epic Games、GOG G
 </tr>
 </table>
 
-**[下载 Soju 1.14.57（Mac）](https://github.com/BCD1210/soju/releases/download/v1.14.57/Soju-1.14.57-macos-arm64.zip)**，或在终端安装：
+**[下载 Soju 1.14.58（Mac）](https://github.com/BCD1210/soju/releases/download/v1.14.58/Soju-1.14.58-macos-arm64.zip)**，或在终端安装：
 
 ```bash
 brew install BCD1210/soju/soju
@@ -60,7 +60,7 @@ soju install
 | Diablo IV | Battle.net | ✅ 进入游戏（免费试玩） | 已创建角色并进入第一个区域；声音和帧率未测试；不含高清素材约 97 GB；[指南](https://didimlabs.com/guides/diablo-4-apple-silicon.html) |
 | Hogwarts Legacy | Epic | ✅ 进入游戏 | 启动时的“AMD 驱动”警告可以忽略 |
 | StarCraft: Remastered | Battle.net | ✅ 进入游戏 | 已确认与电脑对战；多人未测试 |
-| Heroes of the Storm | Battle.net | ✅ 进入游戏（玩家反馈） | M3 Ultra 上 1920×1200 极高画质 60 FPS（垂直同步），CX 引擎；自 Soju 1.14.57（引擎 v1.11）起，游戏运行中接入的耳机会直接使用，[#246](https://github.com/BCD1210/soju/issues/246) |
+| Heroes of the Storm | Battle.net | ✅ 进入游戏（玩家反馈） | M3 Ultra 上 1920×1200 极高画质 60 FPS（垂直同步），CX 引擎；自 Soju 1.14.57（引擎 v1.11）起，游戏运行中接入的耳机会直接使用；在没有 1920×1200 模式的显示器上首次启动报 e_gfxErrorAPIError 退出的问题已在 1.14.58 修复，[#246](https://github.com/BCD1210/soju/issues/246) |
 | Detroit: Become Human（试玩版） | Steam | ✅ 游戏内 | Mac mini M4 Pro，macOS 26.5。通过 Steam 支持包 v6 中的 MoltenVK 用 Vulkan 绘制；首次启动需要几分钟编译着色器。出现“显卡未受官方支持”提示时按 OK |
 | 守望先锋 2 | Steam | ✅ 主菜单，在线 | 按 Play 时 Steam 会自动切换到 **DirectX 12 mode**（Stores > Steam；`soju steam-gptk on`）；首次会要求连接一次 Battle.net 账号 |
 | The Elder Scrolls V: Skyrim Special Edition | Steam | ✅ 进入游戏（玩家反馈） | M5 Pro，macOS 27.2，Soju 1.14.8；对白和环绕声已确认（[#95](https://github.com/BCD1210/soju/issues/95)） |
@@ -98,7 +98,7 @@ soju install     # 然后：soju battlenet / soju d2r / soju steam / soju epic /
 
 安装器会**先询问要安装哪些启动器，再下载对应组件**。仅选择 Steam 时，不会下载 CX 引擎或 Apple GPTK。Steam 图形组件经过 SHA-256 校验后，自动安装到 Soju 专用的 Wine 11.0 环境中。战网、Epic 和 GOG 使用共享 CX 引擎及用户单独下载的 Apple GPTK。各客户端的 bottle、账户和游戏分别保留。
 
-[下载 Soju Mac 应用](https://github.com/BCD1210/soju/releases/download/v1.14.57/Soju-1.14.57-macos-arm64.zip)：原生桌面预览版在一个窗口中管理已安装和已拥有的游戏、商店搜索、收藏、游戏启动和平台管理。[安装说明与要求](docs/DESKTOP.md)。
+[下载 Soju Mac 应用](https://github.com/BCD1210/soju/releases/download/v1.14.58/Soju-1.14.58-macos-arm64.zip)：原生桌面预览版在一个窗口中管理已安装和已拥有的游戏、商店搜索、收藏、游戏启动和平台管理。[安装说明与要求](docs/DESKTOP.md)。
 
 ## 日常维护
 
