@@ -214,6 +214,8 @@ case "$MODE" in
     start_reaper
     # Diablo Immortal stops on its loading screen with Wine's own d3dcompiler (#221): give it the one it ships.
     ENGINE="$ENGINE" bash "$(dirname "${BASH_SOURCE[0]}")/own-d3dcompiler.sh" || true
+    # The browser inside Blizzard games draws in software: its GPU helper could stay behind at 160-185% CPU (#248).
+    ENGINE="$ENGINE" bash "$(dirname "${BASH_SOURCE[0]}")/blizzard-browser-software.sh" || true
     # Heroes of the Storm / StarCraft II reset to 1920x1200 fullscreen when they first detect the GPU; set the display's size once after that (#248).
     bash "$(dirname "${BASH_SOURCE[0]}")/blizzard-screen-size.sh" || true
     # By default Battle.net exits when its window is closed (same as Windows).
