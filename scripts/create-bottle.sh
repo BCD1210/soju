@@ -95,27 +95,36 @@ agent_port() {
 # installs the app when asked directly through its local API, the same calls
 # the setup makes (scripts/bnet-agent-install.js).
 install_via_agent() {
-  local agents agent port i
+  local agents agent port i try status js="$SCRIPT_DIR/bnet-agent-install.js"
   agents="$PROGRAMDATA/Battle.net/Agent"
   agent=$(cd "$agents" 2>/dev/null && ls -d Agent.[0-9]* 2>/dev/null | sort -t. -k2 -n | tail -1)
   [ -n "$agent" ] && [ -f "$agents/$agent/Agent.exe" ] || return 1
   echo "    Finishing the install through the Battle.net Agent ($agent)"
-  "$ENGINE/bin/wine" "C:\\ProgramData\\Battle.net\\Agent\\$agent\\Agent.exe" --internalclienttools >/dev/null 2>&1 &
-  port=""
-  for i in $(seq 1 60); do
-    sleep 1; port=$(agent_port)
-    [ -z "$port" ] || break
-  done
-  [ -n "$port" ] || { echo "    The agent did not open its port"; "$ENGINE/bin/wineserver" -k 2>/dev/null || true; return 1; }
-  local js="$SCRIPT_DIR/bnet-agent-install.js"
-  # Battle.net.exe can land a moment after the agent reports the download done
-  if "$ENGINE/bin/wine" cscript //nologo "Z:${js//\//\\}" "$port" "C:\\Program Files (x86)\\Battle.net"; then
-    for i in $(seq 1 30); do
-      [ ! -f "$BN/Battle.net.exe" ] || break
-      sleep 2
+  # The agent can stop by itself before a slow Mac is done (#256). What it downloaded stays, so it is
+  # started again and asked again, three times at most.
+  for try in 1 2 3; do
+    [ "$try" = 1 ] || echo "    The agent stopped; starting it again (attempt $try of 3)"
+    "$ENGINE/bin/wine" "C:\\ProgramData\\Battle.net\\Agent\\$agent\\Agent.exe" --internalclienttools >/dev/null 2>&1 &
+    port=""
+    for i in $(seq 1 60); do
+      sleep 1; port=$(agent_port)
+      [ -z "$port" ] || break
     done
-  fi
-  "$ENGINE/bin/wineserver" -k 2>/dev/null || true
+    [ -n "$port" ] || { echo "    The agent did not open its port"; "$ENGINE/bin/wineserver" -k 2>/dev/null || true; return 1; }
+    status=0
+    "$ENGINE/bin/wine" cscript //nologo "Z:${js//\//\\}" "$port" "C:\\Program Files (x86)\\Battle.net" || status=$?
+    if [ "$status" = 0 ]; then
+      # Battle.net.exe can land a moment after the agent reports the download done
+      for i in $(seq 1 30); do
+        [ ! -f "$BN/Battle.net.exe" ] || break
+        sleep 2
+      done
+    fi
+    "$ENGINE/bin/wineserver" -k 2>/dev/null || true
+    [ ! -f "$BN/Battle.net.exe" ] || return 0
+    [ "$status" = 2 ] || break
+    sleep 3
+  done
   [ -f "$BN/Battle.net.exe" ]
 }
 
