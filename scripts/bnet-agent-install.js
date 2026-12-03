@@ -12,7 +12,14 @@
 // M1 Air 8 GB, HTTP 201 after 59.6 s, the client saw 0x8007274C). So a request
 // that got no answer is not the end: the script asks whether the install is
 // there and goes on from that.
-var args = WScript.Arguments, port = args(0), dir = args(1).replace(/\\/g, "/"), token = "", lastError = "";
+//
+// The minute itself: a starting agent first checks its connection to Blizzard
+// and reports state 1007 until that is done. The check took 0.4 s on an M4 and
+// 60 s on that M1 Air. POST /install waits for it, the agent drops a client it
+// has not heard from for 10 s, and with no client left it quits right after
+// answering. So the script keeps asking GET /agent until the state moves on,
+// which also keeps it a connected client, and only then queues the install.
+var args = WScript.Arguments, port = args(0), dir = args(1).replace(/\\/g, "/"), token = "", lastError = "", agentState = 0;
 var QUEUE = '{"instructions_patch_url":"http://us.patch.battle.net:1119/bna",' +
   '"instructions_product":"NGDP","monitor_pid":12345,' +
   '"priority":{"insert_at_head":true,"value":900},"uid":"battle.net"}';
@@ -35,8 +42,9 @@ function attempt(method, path, body, receiveMs) {
 }
 
 function signIn() {
-  var auth = /"authorization"\s*:\s*"([^"]+)"/.exec(attempt("GET", "/agent") || "");
-  if (auth) token = auth[1];
+  var answer = attempt("GET", "/agent") || "";
+  var auth = /"authorization"\s*:\s*"([^"]+)"/.exec(answer), state = /"state"\s*:\s*(\d+)/.exec(answer);
+  if (auth) { token = auth[1]; agentState = state ? parseInt(state[1], 10) : 0; }
   return !!auth;
 }
 
@@ -50,6 +58,15 @@ function main() {
   var i, state;
   for (i = 0; i < 30 && !signIn(); i++) WScript.Sleep(2000);
   if (!token) throw gone("at the start");
+
+  // Up to five minutes for the agent to finish starting (state 1007), asking every 2 s.
+  var silent = 0;
+  for (i = 0; agentState === 1007 && i < 150; i++) {
+    if (i === 5) WScript.Echo("    The agent is still starting (its connection check to Blizzard is slow here); waiting for it");
+    WScript.Sleep(2000);
+    if (signIn()) silent = 0;
+    else if (++silent > 15) throw gone("while it was starting");
+  }
 
   // Queue the install. No answer within two minutes still leaves three more to see it appear.
   if (attempt("GET", "/install/battle.net") === null && attempt("POST", "/install", QUEUE, 120000) === null) {
@@ -69,7 +86,7 @@ function main() {
     WScript.Sleep(3000);
   }
 
-  var silent = 0;
+  silent = 0;
   for (i = 0; i < 450; i++) {   // 15 minutes
     state = attempt("GET", "/install/battle.net");
     if (state === null) {

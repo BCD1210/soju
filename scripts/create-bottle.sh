@@ -32,6 +32,8 @@ for HIVE in "HKLM\\Software\\Microsoft\\Windows NT\\CurrentVersion\\AeDebug" \
   "$W" reg add "$HIVE" /v Debugger /t REG_SZ /d "C:\\windows\\system32\\rundll32.exe kernel32.dll,Sleep" /f >/dev/null 2>&1
   "$W" reg add "$HIVE" /v Auto /t REG_SZ /d 1 /f >/dev/null 2>&1
 done
+# No proxy detection: on a Mac named *.local it holds the Battle.net Agent up for a minute and the setup stays at 45% (#256).
+ENGINE="$ENGINE" bash "$SCRIPT_DIR/no-proxy-autodetect.sh" || true
 "$ENGINE/bin/wineserver" -w
 
 BN="$WINEPREFIX/drive_c/Program Files (x86)/Battle.net"
