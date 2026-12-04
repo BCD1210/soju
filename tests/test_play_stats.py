@@ -1,4 +1,5 @@
 import importlib.util
+import io
 import json
 import os
 import tempfile
@@ -207,6 +208,34 @@ class PlayStats(unittest.TestCase):
         # Battle.net's own 'Battle.net Launcher.exe' is not the Rockstar Games Launcher.
         self.assertEqual(ps.launcher_state('rockstar', 'c:\\program files (x86)\\battle.net\\battle.net launcher.exe --exec'), 'launcher_closed')
         self.assertEqual(ps.launcher_state('rockstar', 'c:\\program files\\rockstar games\\launcher\\launcher.exe'), 'launcher_open')
+
+    def test_a_play_that_did_not_run_tells_the_player_what_happened(self):
+        n = ps.notice
+        self.assertIsNone(n('Thing', 'steam', True, 5, {}))
+        # Closed within a minute with nothing wrong in sight: players quit too, so nothing is said.
+        self.assertIsNone(n('Thing', 'steam', True, 0, {}))
+        self.assertIsNone(n('Thing', 'steam', True, 0, {'why': 'steam_exit', 'detail': 'exit_0'}))
+        crashed = n('Thing', 'steam', True, 0, {'why': 'steam_exit', 'detail': 'exit_-1073741819'})
+        self.assertTrue(crashed.startswith('Thing closed within a minute. It crashed.'))
+        self.assertIn('Report How It Ran', crashed)
+        self.assertIn('error code 3', n('Thing', 'steam', True, 0, {'why': 'steam_exit', 'detail': 'exit_3'}))
+        self.assertIn('vcruntime140.dll', n('Thing', 'steam', True, 0, {'why': 'missing_dll', 'detail': 'vcruntime140.dll'}))
+        self.assertIn('eac anti-cheat', n('Thing', 'epic', True, 0, {'why': 'crash', 'ac': 'eac'}))
+        self.assertIn('Epic Games Launcher is still open', n('Thing', 'epic', False, 0, {'why': 'launcher_open'}))
+        self.assertIn('Battle.net closed as well', n('Thing', 'battlenet', False, 0, {'why': 'launcher_closed'}))
+        self.assertIn('within 15 minutes', n('', 'xbox', False, 0, {}))
+        self.assertIn('Battle.net started Thing', n('Thing', 'battlenet', False, 0, {'why': 'bnet_launched'}))
+
+    def test_play_follows_the_game_with_sharing_off_and_sends_nothing(self):
+        with tempfile.TemporaryDirectory() as d, mock.patch.object(ps, 'BASE', Path(d)), \
+             mock.patch.object(ps, 'OFF', Path(d) / 'stats-off'), mock.patch.object(ps, 'post') as post, \
+             mock.patch.object(ps, 'track_run', return_value=(False, 0)), \
+             mock.patch.object(ps, 'launcher_state', return_value='launcher_open'), \
+             mock.patch('sys.stdout', new_callable=io.StringIO) as out:
+            (Path(d) / 'stats-off').touch()
+            self.assertEqual(ps.main(['play', 'epic:x', '--launcher', 'epic', '--title', 'Thing', '--path', '/Games/Thing/here']), 0)
+            post.assert_not_called()
+        self.assertTrue(out.getvalue().strip().splitlines()[-1].startswith('soju: Thing did not start.'))
 
     def test_watch_stops_when_steam_is_gone(self):
         clock = Clock()

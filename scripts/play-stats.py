@@ -10,6 +10,8 @@
       open when the game never appeared), at most one name with it (the
       missing file, or the error number), and which anti-cheat the game folder carries.
       The log itself is never sent.
+      When the game did not run, the last line it prints starts with "soju: " and says what to do; the app
+      shows it. Followed with sharing off too, for that and for the local play log; nothing is sent then.
   soju stats watch
       While Steam runs, counts games started from Steam's own window the same way.
   soju stats library
@@ -323,6 +325,70 @@ def reason(started, minutes, marks, found, path, launcher="", game=""):
     return {k: v for k, v in out.items() if v}
 
 
+STORE = {"steam": "Steam", "epic": "the Epic Games Launcher", "battlenet": "Battle.net", "gog": "GOG Galaxy",
+         "ea": "the EA app", "rockstar": "the Rockstar Games Launcher", "ubisoft": "Ubisoft Connect"}
+# Windows status codes a game exits with when Wine stopped it, and what they mean for the player.
+EXIT_CODES = {
+    "-1073741819": "It crashed",                                                      # 0xC0000005
+    "-1073741515": "A file it needs is missing from Windows here",                    # 0xC0000135
+    "-1073741795": "It uses processor instructions the Mac does not run",             # 0xC000001D
+    "-1073740791": "It stopped itself after an error",                                # 0xC0000409
+    "-1073741571": "It ran out of stack space",                                       # 0xC00000FD
+}
+REPORT = " If it keeps happening, Report How It Ran sends what happened."
+
+
+def notice(title, launcher, started, minutes, extra=None):
+    """What to tell the player after a Play that did not end in a running game, or None.
+    A game closed within a minute with no sign of trouble says nothing: players quit too."""
+    result, extra = outcome(started, minutes), extra or {}
+    if result == "ran":
+        return None
+    word, detail, ac = extra.get("why", ""), extra.get("detail", ""), extra.get("ac", "")
+    name, store = title or "The game", STORE.get(launcher, "its store")
+    if result == "no_start":
+        if word == "launcher_open":
+            return (name + " did not start. " + store[0].upper() + store[1:] + " is still open: look in its window for "
+                    "a sign-in, an update or a question, then press Play again.")
+        if word == "launcher_closed":
+            return name + " did not start, and " + store + " closed as well. Press Play again." + REPORT
+        if word == "steam_waiting":
+            return name + " did not start: Steam is waiting for an answer in its window."
+        if word == "steam_updating":
+            return name + " did not start: Steam is still updating it. Press Play again when the update is done."
+        if word == "steam_error":
+            return name + " did not start: Steam refused it (" + detail + "). Open Steam to see why."
+        if word == "bnet_updating":
+            return name + " did not start: Battle.net is updating it. Press Play again when the update is done."
+        if word == "bnet_launched":
+            return "Battle.net started " + name + ", but it closed before its window appeared." + REPORT
+        if word == "bnet_signin":
+            return name + " did not start: Battle.net is waiting for you to sign in."
+        return name + " did not start within 15 minutes." + REPORT
+    # Closed within a minute: only when something says it went wrong.
+    if word == "steam_exit":
+        code = detail[len("exit_"):]
+        if code in ("0", ""):
+            return None
+        what = EXIT_CODES.get(code, "It ended with error code " + code)
+        message = name + " closed within a minute. " + what + "."
+    elif word == "missing_dll":
+        message = name + " closed within a minute: it needs " + detail + ", which Windows here does not have."
+    elif word == "dotnet":
+        message = name + " closed within a minute: it needs Microsoft .NET, which Windows here does not have."
+    elif word == "graphics":
+        message = name + " closed within a minute: it could not set up its graphics."
+    elif word == "memory":
+        message = name + " closed within a minute: it ran out of memory."
+    elif word == "crash":
+        message = name + " closed within a minute: it crashed."
+    else:
+        return None
+    if ac:
+        message += " It carries " + ac + " anti-cheat, which often closes games on a Mac."
+    return message + REPORT
+
+
 def report(game, title, launcher, started, minutes, how, extra=None):
     """One start: its outcome always, and the minutes when there were any. Nothing once sharing is off.
     The minutes also go to this Mac's own play log, sharing or not."""
@@ -523,7 +589,9 @@ def main(argv):
     if a.cmd == "status":
         print("on" if enabled() else "off")
         return 0
-    if not enabled():
+    # A Play is followed with sharing off too: it feeds this Mac's own play log and tells the player when the game
+    # did not run. report() sends nothing then.
+    if not enabled() and a.cmd != "play":
         return 0
     if a.cmd == "library":
         try:
@@ -560,7 +628,11 @@ def main(argv):
         started, minutes = track_run(found, pid)
     finally:
         lock.unlink(missing_ok=True)
-    report(a.game, a.title, a.launcher, started, minutes, "soju", reason(started, minutes, marks, found, a.path, a.launcher, a.game))
+    extra = reason(started, minutes, marks, found, a.path, a.launcher, a.game)
+    report(a.game, a.title, a.launcher, started, minutes, "soju", extra)
+    message = notice(a.title, a.launcher, started, minutes, extra)
+    if message:
+        print("soju: " + message, flush=True)   # the app shows the last such line (app/Soju.swift, trackPlay)
     return 0
 
 

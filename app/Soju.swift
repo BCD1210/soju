@@ -194,6 +194,23 @@ struct SojuLogo: View {
         guard shareStats, ProcessInfo.processInfo.environment["SOJU_NO_STATS"] != "1" else { return }
         if let (p, _) = try? task(["stats"] + args, logName: logName) { try? p.run() }
     }
+    /// Follows one Play (scripts/play-stats.py play) with sharing on or off: the count is sent only when sharing is on,
+    /// the minutes go to this Mac's play log either way, and when the game did not run, the script's last
+    /// "soju: " line says what happened. It is shown unless another message is already open.
+    func trackPlay(_ game: InstalledGame, _ args: [String], logName: String) {
+        guard let (p, url) = try? task(["stats"] + args, logName: logName) else { return }
+        p.terminationHandler = { [weak self] _ in
+            let text = (try? String(contentsOf: url, encoding: .utf8)) ?? ""
+            guard let line = text.split(separator: "\n").last(where: { $0.hasPrefix("soju: ") }) else { return }
+            DispatchQueue.main.async {
+                guard let self, self.libraryIssue == nil else { return }
+                self.issueTitle = game.title
+                self.libraryIssue = String(line.dropFirst(6))
+                self.activity = game.title + " needs attention."
+            }
+        }
+        try? p.run()
+    }
     private var operation: Process?
     private var launches: [Launcher: Process] = [:]
     private var logReader: FileHandle?
