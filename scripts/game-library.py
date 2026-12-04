@@ -184,6 +184,17 @@ def first_file(paths):
     return next((str(p) for p in paths if p.is_file()), None)
 
 
+PLAYS = Path(__file__).resolve().parent.parent / 'site' / 'soju-plays.json'
+
+
+def soju_players(path=PLAYS):
+    """{library id: players} from site/soju-plays.json (games that ran for at least a minute in Soju), or {}."""
+    try: games = json.loads(Path(path).read_text())['games']
+    except (OSError, ValueError, KeyError, TypeError): return {}
+    return {g['game']: int(g['players']) for g in games
+            if isinstance(g, dict) and isinstance(g.get('game'), str) and isinstance(g.get('players'), int) and g['players'] > 0}
+
+
 class Library:
     def __init__(self, base):
         self.base = Path(base).expanduser().absolute()
@@ -462,6 +473,10 @@ class Library:
                     self.games[game['id']]['artwork'] = game['artwork']
             else:
                 self.games[game['id']] = dict(game, arguments=[])
+        # How many Soju players got each game running (the list the game pages are built from): a new player sees
+        # which of their games are known to start before picking one.
+        for key, players in soju_players().items():
+            if key in self.games: self.games[key]['players'] = players
         return {'accounts': accounts, 'games': [{k: v for k, v in g.items() if k != 'arguments'}
                           for g in sorted(self.games.values(), key=lambda g: (g['title'].casefold(), g['id']))],
                 'warnings': self.warnings, 'xbox_location': self.xbox_location()}

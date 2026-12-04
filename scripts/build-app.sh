@@ -17,6 +17,8 @@ done
 for file in install.sh VERSION LICENSE NOTICE; do
   cp "$ROOT/$file" "$APP/Contents/Resources/soju/"
 done
+# How many Soju players each game ran for: the library shows it (scripts/game-library.py).
+mkdir -p "$APP/Contents/Resources/soju/site" && cp "$ROOT/site/soju-plays.json" "$APP/Contents/Resources/soju/site/"
 find "$APP" -name __pycache__ -type d -prune -exec rm -rf {} +
 python3 - "$APP" "$VERSION" <<'PY'
 import plistlib, sys

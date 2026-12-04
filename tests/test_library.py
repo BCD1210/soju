@@ -101,6 +101,23 @@ class LibraryTests(unittest.TestCase):
         self.assertEqual(before, database.read_bytes(), 'Scanning must never modify Galaxy')
         self.assertNotIn('arguments', result['games'][0])
 
+    def test_games_carry_how_many_soju_players_ran_them(self):
+        plays = self.base / 'soju-plays.json'
+        plays.write_text(json.dumps({'games': [{'game': 'battlenet:osi', 'title': 'D2R', 'players': 27, 'minutes': 5},
+                                               {'game': 'steam:123', 'players': 0}, {'game': 'gog:none', 'players': 3}]}))
+        self.assertEqual(library.soju_players(plays), {'battlenet:osi': 27, 'gog:none': 3})
+        self.assertEqual(library.soju_players(self.base / 'missing.json'), {})
+        self.steam(); self.bnet()
+        original = library.soju_players
+        library.soju_players = lambda path=None: original(plays)
+        try:
+            games = {g['id']: g for g in self.lib.scan()['games']}
+        finally:
+            library.soju_players = original
+        self.assertEqual(games['battlenet:osi']['players'], 27)
+        self.assertNotIn('players', games['steam:123'])
+        self.assertNotIn('gog:none', games)
+
     def test_external_steam_library_and_case_insensitive_path(self):
         root = self.base / 'external/My Games'
         self.steam(root=root)

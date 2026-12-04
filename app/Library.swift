@@ -19,6 +19,13 @@ struct InstalledGame: Decodable, Identifiable {
     let available: Bool?
     /// Xbox PC: the drive the download is on ("this Mac" for the internal disk).
     let volume: String?
+    /// How many Soju players got this game running (site/soju-plays.json, through scripts/game-library.py).
+    let players: Int?
+    /// "ran for 27 Soju players", for a game that is not blocked; nil when nobody has played it in Soju yet.
+    var playersText: String? {
+        guard blocked == nil, let n = players, n > 0 else { return nil }
+        return "ran for " + String(n) + (n == 1 ? " Soju player" : " Soju players")
+    }
     var isOnUnpluggedDrive: Bool { available == false }
     /// Xbox PC: a folder with an unfinished download is not installed yet.
     var isInstalled: Bool { platform == .xbox ? downloaded == true : !installPath.isEmpty }
@@ -26,7 +33,7 @@ struct InstalledGame: Decodable, Identifiable {
     /// Owned but not downloadable (for example MSIXVC2 packages).
     var downloadBlocked: Bool { platform == .xbox && !isInstalled && !isPartialDownload && issue != nil }
     enum CodingKeys: String, CodingKey {
-        case id, platform, title, artwork, issue, note, blocked, owned, downloaded, format, available, volume
+        case id, platform, title, artwork, issue, note, blocked, owned, downloaded, format, available, volume, players
         case installPath = "install_path"
     }
 }
@@ -182,9 +189,9 @@ extension SojuModel {
                 }
             }
             try p.run()
-            sendStats(["play", game.id, "--launcher", game.platform.rawValue, "--title", game.title,
-                        "--path", game.installPath, "--pid", String(p.processIdentifier)],
-                       logName: "stats-" + game.id.replacingOccurrences(of: ":", with: "-"))
+            trackPlay(game, ["play", game.id, "--launcher", game.platform.rawValue, "--title", game.title,
+                             "--path", game.installPath, "--pid", String(p.processIdentifier)],
+                      logName: "stats-" + game.id.replacingOccurrences(of: ":", with: "-"))
             failed = false
             preferences.opened[game.id] = Date(); savePreferences()
             starAsk.launched(game.id); starAsk.save()
@@ -551,7 +558,8 @@ struct LibraryView: View {
             if game.isPartialDownload { return "Paused" }
             if game.downloadBlocked { return "Not supported" }
         }
-        return !game.isInstalled ? "Not installed" : issue != nil ? "Needs attention" : game.blocked != nil ? "Installed · blocked by anti-cheat" : game.note != nil ? "Installed · anti-cheat" : "Installed"
+        let text = !game.isInstalled ? "Not installed" : issue != nil ? "Needs attention" : game.blocked != nil ? "Installed · blocked by anti-cheat" : game.note != nil ? "Installed · anti-cheat" : "Installed"
+        return issue == nil ? game.playersText.map { text + " · " + $0 } ?? text : text
     }
 
     private func installedLabel(_ game: InstalledGame) -> String {
@@ -576,6 +584,9 @@ struct LibraryView: View {
                     Label(installedLabel(game), systemImage: !game.isInstalled ? "cloud" : game.volume.map { $0 != "this Mac" } == true ? "externaldrive" : "internaldrive").font(.system(size: 13)).foregroundStyle(.secondary)
                     Text(game.platform == .didim ? "A native Mac game from Didim Labs. It runs without Windows or Wine." : game.platform == .xbox ? "Downloaded from the Microsoft Store. Xbox PC support is experimental: not every game works. The first launch may download about 600 MB of Xbox runtime files and take a few minutes to set up." : "Opens through " + game.platform.title + ". You may need to sign in or finish an update in the launcher.")
                         .font(.system(size: 13)).foregroundStyle(.secondary)
+                    if let players = game.playersText {
+                        Label("This game " + players + ".", systemImage: "person.2").font(.system(size: 13)).foregroundStyle(.secondary)
+                    }
                     if game.downloadBlocked, let issue = game.issue {
                         Label(issue, systemImage: "exclamationmark.triangle").font(.system(size: 13)).foregroundStyle(.orange)
                     }
