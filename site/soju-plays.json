@@ -3,32 +3,38 @@
   {
    "game": "battlenet:osi",
    "title": "Diablo II: Resurrected",
-   "players": 28,
-   "minutes": 15821
+   "players": 29,
+   "minutes": 18524
   },
   {
    "game": "steam:3164500",
    "title": "Schedule I",
-   "players": 10,
-   "minutes": 2283
+   "players": 13,
+   "minutes": 2550
+  },
+  {
+   "game": "epic:fa4240e57a3c46b39f169041b7811293",
+   "title": "霍格華茲的傳承",
+   "players": 9,
+   "minutes": 3016
   },
   {
    "game": "steam:3241660",
    "title": "R.E.P.O.",
-   "players": 8,
-   "minutes": 1374
-  },
-  {
-   "game": "epic:fa4240e57a3c46b39f169041b7811293",
-   "title": "霍格沃茨之遗",
-   "players": 7,
-   "minutes": 2436
+   "players": 9,
+   "minutes": 1546
   },
   {
    "game": "steam:990080",
    "title": "Hogwarts Legacy",
+   "players": 7,
+   "minutes": 3102
+  },
+  {
+   "game": "steam:250900",
+   "title": "The Binding of Isaac: Rebirth",
    "players": 6,
-   "minutes": 2990
+   "minutes": 1534
   },
   {
    "game": "steam:1222140",
@@ -37,22 +43,16 @@
    "minutes": 358
   },
   {
-   "game": "steam:250900",
-   "title": "The Binding of Isaac: Rebirth",
-   "players": 5,
-   "minutes": 1260
-  },
-  {
    "game": "steam:1449850",
    "title": "Yu-Gi-Oh!  Master Duel",
    "players": 5,
-   "minutes": 955
+   "minutes": 981
   },
   {
    "game": "steam:1599600",
    "title": "PlateUp!",
    "players": 5,
-   "minutes": 823
+   "minutes": 931
   },
   {
    "game": "steam:730",
@@ -64,13 +64,13 @@
    "game": "steam:70",
    "title": "Half-Life",
    "players": 4,
-   "minutes": 805
+   "minutes": 1185
   },
   {
    "game": "steam:3564740",
    "title": "Where Winds Meet",
    "players": 4,
-   "minutes": 288
+   "minutes": 304
   },
   {
    "game": "steam:2357570",
@@ -109,22 +109,52 @@
    "minutes": 3271
   },
   {
-   "game": "steam:2536520",
-   "title": "Diablo II: Resurrected – Infernal Edition",
+   "game": "steam:2142790",
+   "title": "Fields of Mistria",
    "players": 3,
-   "minutes": 866
+   "minutes": 1384
   },
   {
    "game": "steam:10",
    "title": "Counter-Strike",
    "players": 3,
-   "minutes": 664
+   "minutes": 1044
+  },
+  {
+   "game": "steam:2536520",
+   "title": "Diablo II: Resurrected – Infernal Edition",
+   "players": 3,
+   "minutes": 975
+  },
+  {
+   "game": "steam:374320",
+   "title": "DARK SOULS™ III",
+   "players": 3,
+   "minutes": 280
   },
   {
    "game": "steam:570940",
    "title": "DARK SOULS™: REMASTERED",
    "players": 3,
-   "minutes": 210
+   "minutes": 219
+  },
+  {
+   "game": "steam:1213210",
+   "title": "Command & Conquer™ Remastered Collection",
+   "players": 3,
+   "minutes": 125
+  },
+  {
+   "game": "steam:648800",
+   "title": "Raft",
+   "players": 3,
+   "minutes": 100
+  },
+  {
+   "game": "steam:4000",
+   "title": "Garry's Mod",
+   "players": 3,
+   "minutes": 45
   },
   {
    "game": "steam:1687950",
@@ -139,28 +169,34 @@
    "minutes": 19
   },
   {
+   "game": "steam:934700",
+   "title": "Dead Island 2",
+   "players": 2,
+   "minutes": 2207
+  },
+  {
    "game": "steam:2168680",
    "title": "Nuclear Option",
    "players": 2,
    "minutes": 2165
   },
   {
-   "game": "steam:934700",
-   "title": "Dead Island 2",
-   "players": 2,
-   "minutes": 2100
-  },
-  {
    "game": "steam:1158160",
    "title": "Coral Island",
    "players": 2,
-   "minutes": 1624
+   "minutes": 2113
+  },
+  {
+   "game": "steam:80",
+   "title": "Counter-Strike: Condition Zero",
+   "players": 2,
+   "minutes": 1026
   },
   {
    "game": "steam:1566200",
    "title": "Tape to Tape",
    "players": 2,
-   "minutes": 934
+   "minutes": 1001
   },
   {
    "game": "steam:784150",
@@ -175,10 +211,16 @@
    "minutes": 684
   },
   {
-   "game": "steam:80",
-   "title": "Counter-Strike: Condition Zero",
+   "game": "steam:4594150",
+   "title": "Sir, We Have an Orc Problem",
    "players": 2,
-   "minutes": 653
+   "minutes": 629
+  },
+  {
+   "game": "steam:3727090",
+   "title": "Horses of Hoofprint Bay",
+   "players": 2,
+   "minutes": 625
   },
   {
    "game": "steam:1621690",
@@ -191,12 +233,6 @@
    "title": "Shift At Midnight",
    "players": 2,
    "minutes": 239
-  },
-  {
-   "game": "steam:374320",
-   "title": "DARK SOULS™ III",
-   "players": 2,
-   "minutes": 228
   },
   {
    "game": "steam:1222690",
@@ -217,16 +253,22 @@
    "minutes": 135
   },
   {
-   "game": "steam:1213210",
-   "title": "Command & Conquer™ Remastered Collection",
+   "game": "steam:284160",
+   "title": "BeamNG.drive",
    "players": 2,
-   "minutes": 118
+   "minutes": 124
   },
   {
    "game": "steam:766570",
    "title": "Russian Fishing 4",
    "players": 2,
    "minutes": 107
+  },
+  {
+   "game": "steam:3527290",
+   "title": "PEAK",
+   "players": 2,
+   "minutes": 101
   },
   {
    "game": "steam:109600",
@@ -241,22 +283,10 @@
    "minutes": 89
   },
   {
-   "game": "steam:648800",
-   "title": "Raft",
-   "players": 2,
-   "minutes": 89
-  },
-  {
    "game": "steam:19680",
    "title": "Alice: Madness Returns",
    "players": 2,
    "minutes": 79
-  },
-  {
-   "game": "steam:4000",
-   "title": "Garry's Mod",
-   "players": 2,
-   "minutes": 44
   },
   {
    "game": "steam:220",
@@ -304,7 +334,7 @@
    "game": "steam:1468810",
    "title": "鬼谷八荒 Tale of Immortal",
    "players": 1,
-   "minutes": 2403
+   "minutes": 3157
   },
   {
    "game": "steam:1658280",
@@ -316,13 +346,7 @@
    "game": "steam:1223750",
    "title": "Cloud Meadow",
    "players": 1,
-   "minutes": 1351
-  },
-  {
-   "game": "steam:2142790",
-   "title": "Fields of Mistria",
-   "players": 1,
-   "minutes": 1236
+   "minutes": 1519
   },
   {
    "game": "xbox:9MT5NJ5W7B8Z",
@@ -349,6 +373,12 @@
    "minutes": 839
   },
   {
+   "game": "steam:1912410",
+   "title": "Minecraft Dungeons II",
+   "players": 1,
+   "minutes": 642
+  },
+  {
    "game": "steam:4348910",
    "title": "Probably Stolen",
    "players": 1,
@@ -367,6 +397,12 @@
    "minutes": 541
   },
   {
+   "game": "steam:1144200",
+   "title": "Ready or Not",
+   "players": 1,
+   "minutes": 533
+  },
+  {
    "game": "steam:2835570",
    "title": "Buckshot Roulette",
    "players": 1,
@@ -379,28 +415,16 @@
    "minutes": 507
   },
   {
-   "game": "steam:1144200",
-   "title": "Ready or Not",
-   "players": 1,
-   "minutes": 495
-  },
-  {
    "game": "steam:5285160",
    "title": "Silk Collector: Tidy Up the Clothing Store!",
    "players": 1,
    "minutes": 488
   },
   {
-   "game": "steam:4594150",
-   "title": "Sir, We Have an Orc Problem",
-   "players": 1,
-   "minutes": 429
-  },
-  {
    "game": "steam:3679080",
    "title": "The Seven Deadly Sins: Origin",
    "players": 1,
-   "minutes": 410
+   "minutes": 469
   },
   {
    "game": "steam:365160",
@@ -457,6 +481,12 @@
    "minutes": 248
   },
   {
+   "game": "epic:05cc03868360490aa4d7138723f4d99e",
+   "title": "Jotunnslayer: Hordes of Hel",
+   "players": 1,
+   "minutes": 205
+  },
+  {
    "game": "steam:746850",
    "title": "Cloudpunk",
    "players": 1,
@@ -499,12 +529,6 @@
    "minutes": 153
   },
   {
-   "game": "epic:05cc03868360490aa4d7138723f4d99e",
-   "title": "Jotunnslayer: Hordes of Hel",
-   "players": 1,
-   "minutes": 148
-  },
-  {
    "game": "steam:960990",
    "title": "Beyond: Two Souls",
    "players": 1,
@@ -541,12 +565,6 @@
    "minutes": 125
   },
   {
-   "game": "steam:284160",
-   "title": "BeamNG.drive",
-   "players": 1,
-   "minutes": 116
-  },
-  {
    "game": "steam:681820",
    "title": "Sword and Fairy 4",
    "players": 1,
@@ -565,16 +583,10 @@
    "minutes": 100
   },
   {
-   "game": "steam:3527290",
-   "title": "PEAK",
-   "players": 1,
-   "minutes": 98
-  },
-  {
    "game": "steam:1943950",
    "title": "Escape the Backrooms",
    "players": 1,
-   "minutes": 94
+   "minutes": 96
   },
   {
    "game": "steam:2369390",
@@ -587,6 +599,12 @@
    "title": "AION 2",
    "players": 1,
    "minutes": 89
+  },
+  {
+   "game": "steam:3087450",
+   "title": "Nocturne Demo",
+   "players": 1,
+   "minutes": 86
   },
   {
    "game": "steam:5378900",
@@ -613,6 +631,12 @@
    "minutes": 84
   },
   {
+   "game": "steam:544810",
+   "title": "KARDS - The WWII Card Game",
+   "players": 1,
+   "minutes": 83
+  },
+  {
    "game": "steam:1286830",
    "title": "STAR WARS™: The Old Republic™",
    "players": 1,
@@ -621,12 +645,6 @@
   {
    "game": "steam:4253570",
    "title": "Reshine",
-   "players": 1,
-   "minutes": 78
-  },
-  {
-   "game": "steam:544810",
-   "title": "KARDS - The WWII Card Game",
    "players": 1,
    "minutes": 78
   },
@@ -659,6 +677,12 @@
    "title": "古剑奇谭三(Gujian3)",
    "players": 1,
    "minutes": 71
+  },
+  {
+   "game": "steam:5175310",
+   "title": "Worst Class Ever",
+   "players": 1,
+   "minutes": 70
   },
   {
    "game": "steam:5165210",
@@ -707,12 +731,6 @@
    "title": "Ruffed Up Demo",
    "players": 1,
    "minutes": 48
-  },
-  {
-   "game": "steam:1912410",
-   "title": "Minecraft Dungeons II",
-   "players": 1,
-   "minutes": 44
   },
   {
    "game": "steam:2231450",
@@ -805,6 +823,12 @@
    "minutes": 24
   },
   {
+   "game": "steam:3844970",
+   "title": "Burglin' Gnomes",
+   "players": 1,
+   "minutes": 23
+  },
+  {
    "game": "steam:2840770",
    "title": "Avatar: Frontiers of Pandora",
    "players": 1,
@@ -841,6 +865,12 @@
    "minutes": 19
   },
   {
+   "game": "steam:1378990",
+   "title": "Crash Bandicoot™ 4: It’s About Time",
+   "players": 1,
+   "minutes": 17
+  },
+  {
    "game": "steam:1180660",
    "title": "Tell Me Why",
    "players": 1,
@@ -855,6 +885,12 @@
   {
    "game": "steam:100",
    "title": "Counter-Strike: Condition Zero Deleted Scenes",
+   "players": 1,
+   "minutes": 15
+  },
+  {
+   "game": "steam:960090",
+   "title": "Bloons TD 6",
    "players": 1,
    "minutes": 15
   },
@@ -913,6 +949,18 @@
    "minutes": 12
   },
   {
+   "game": "steam:5472080",
+   "title": "SHRED A BILLION",
+   "players": 1,
+   "minutes": 12
+  },
+  {
+   "game": "steam:2853590",
+   "title": "Void War",
+   "players": 1,
+   "minutes": 11
+  },
+  {
    "game": "steam:223810",
    "title": "Ys I",
    "players": 1,
@@ -967,6 +1015,12 @@
    "minutes": 7
   },
   {
+   "game": "steam:1815780",
+   "title": "Asphalt Legends",
+   "players": 1,
+   "minutes": 7
+  },
+  {
    "game": "steam:2507950",
    "title": "Delta Force",
    "players": 1,
@@ -979,6 +1033,12 @@
    "minutes": 6
   },
   {
+   "game": "steam:2229850",
+   "title": "Command & Conquer: Red Alert™ 2 and Yuri’s Revenge™",
+   "players": 1,
+   "minutes": 6
+  },
+  {
    "game": "steam:227300",
    "title": "Euro Truck Simulator 2",
    "players": 1,
@@ -987,6 +1047,12 @@
   {
    "game": "steam:629820",
    "title": "Maneater",
+   "players": 1,
+   "minutes": 6
+  },
+  {
+   "game": "steam:787480",
+   "title": "Phoenix Wright: Ace Attorney Trilogy",
    "players": 1,
    "minutes": 6
   },
@@ -1009,20 +1075,20 @@
    "minutes": 4
   },
   {
-   "game": "steam:5175310",
-   "title": "Worst Class Ever",
+   "game": "steam:24800",
+   "title": "Command & Conquer™ Red Alert™ 3 - Uprising",
+   "players": 1,
+   "minutes": 4
+  },
+  {
+   "game": "steam:348510",
+   "title": "Autobahn Police Simulator",
    "players": 1,
    "minutes": 4
   },
   {
    "game": "steam:894020",
    "title": "Death's Door",
-   "players": 1,
-   "minutes": 4
-  },
-  {
-   "game": "steam:960090",
-   "title": "Bloons TD 6",
    "players": 1,
    "minutes": 4
   },
