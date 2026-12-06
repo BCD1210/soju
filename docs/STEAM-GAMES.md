@@ -115,7 +115,7 @@ Hard-won facts, in the order they burned us:
 
 ## Per-game renderer
 
-DXMT remains the default. For a **64-bit Steam game** with a renderer-specific
+DXMT remains the default. For a Steam game with a renderer-specific
 problem, the CLI can select DXVK + MoltenVK for just that executable. In [#48](https://github.com/BCD1210/soju/issues/48), a Dark Souls III player reports that this avoids minute-long GPU stalls, with a lower, CPU-limited frame rate of about 30 FPS. This is a user-tested workaround, not a claim that the DXMT fault is fixed.
 
 Close Windows Steam and all its games first. Use the full **Mac path** to the game
@@ -127,6 +127,13 @@ soju steam-games renderer dxvk "$GAME"
 ```
 
 Soju downloads the pinned [Gcenx DXVK-macOS native package](https://github.com/Gcenx/DXVK-macOS/releases/tag/v1.10.3-20230507-repack), checks the archive and DLL SHA-256 digests, backs up existing game-local DLLs and overrides, then installs only `d3d11.dll` and `d3d10core.dll` next to the game. The executable's `dxgi=native` uses Soju's existing vanilla Wine DXGI; `winemetal` is disabled for this executable. No DLLs are replaced in the shared Wine runtime or Steam client. `dxvk.conf` and async settings are left unchanged.
+
+**32-bit games.** DXMT is 64-bit only, and Wine's own 32-bit Direct3D 11 stops at feature level 9_3, so Unity and other games that need 10_0 or newer fail to start (for example Phoenix Wright: Ace Attorney Trilogy, [#266](https://github.com/BCD1210/soju/issues/266)). For a 32-bit `.exe`, `renderer dxvk` installs the package's 32-bit `d3d11.dll` and `d3d10core.dll` instead and keeps Wine's builtin 32-bit DXGI (`dxgi=builtin`). `renderer dxmt` is refused for 32-bit games.
+
+```bash
+GAME="$HOME/.battlenet-macos/steam-bottle/drive_c/Program Files (x86)/Steam/steamapps/common/Phoenix Wright Ace Attorney Trilogy/PWAAT.exe"
+soju steam-games renderer dxvk "$GAME"
+```
 
 ```bash
 soju steam-games renderer status "$GAME"  # inspect without changing anything
