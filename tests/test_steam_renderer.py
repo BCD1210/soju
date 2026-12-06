@@ -117,11 +117,24 @@ class RendererTests(unittest.TestCase):
         (self.game.parent / "D3D11.dll").write_bytes(b"keep")
         with self.assertRaisesRegex(ValueError, "lowercase"): self.configure("dxvk")
 
-    def test_steam_client_and_32_bit_game_are_rejected(self):
+    def test_steam_client_and_unknown_architecture_are_rejected(self):
         steam = self.game.parent / "Steam.exe"; pe(steam)
         with self.assertRaises(ValueError): self.configure("dxvk", steam)
-        pe(self.game, b"\x4c\x01")
+        pe(self.game, b"\x64\xaa")
         with self.assertRaisesRegex(ValueError, "x86-64"): self.configure("dxvk")
+
+    def test_32_bit_game_gets_32_bit_dxvk_and_builtin_dxgi(self):
+        pe(self.game, b"\x4c\x01")
+        with self.assertRaisesRegex(ValueError, "64-bit only"): self.configure("dxmt")
+        self.configure("dxvk")
+        self.fetch.assert_called_with(self.base, "x32")
+        self.assertEqual((self.game.parent / "d3d11.dll").read_bytes(), b"DXVK-d3d11.dll")
+        values = r.overrides(self.registry.read_text(), self.game.name)
+        self.assertEqual(values, {"d3d11": "native", "d3d10core": "native",
+                                  "dxgi": "builtin", "winemetal": "disabled"})
+        self.configure("reset")
+        self.assertEqual(r.overrides(self.registry.read_text(), self.game.name), dict.fromkeys(r.DLLS))
+        self.assertFalse((self.game.parent / "d3d11.dll").exists())
 
     def test_failure_restores_all_previous_game_and_registry_bytes(self):
         before = self.game.parent / "d3d11.dll"; before.write_bytes(b"original")

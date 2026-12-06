@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Select DXMT or DXVK for one 64-bit Steam game; preserve the Steam client."""
+"""Select DXMT or DXVK for one Steam game (DXVK only for 32-bit); preserve the Steam client."""
 import argparse
 import fcntl
 import hashlib
@@ -94,18 +94,23 @@ def validate_game(game):
         raise ValueError("Choose the game's .exe, not a Steam client or system executable")
     with game.open("rb") as stream:
         if stream.read(2) != b"MZ":
-            raise ValueError("The game must be a 64-bit Windows executable")
+            raise ValueError("The game must be a Windows executable")
         stream.seek(0x3c)
         offset = struct.unpack("<I", stream.read(4))[0]
         stream.seek(offset)
-        if stream.read(6) != b"PE\0\0\x64\x86":
-            raise ValueError("Only x86-64 games are supported by this renderer switch")
+        header = stream.read(6)
+    if header == b"PE\0\0\x64\x86":
+        return "x64"
+    if header == b"PE\0\0\x4c\x01":
+        return "x32"
+    raise ValueError("Only x86-64 and 32-bit x86 games are supported by this renderer switch")
 
 
-def fetch_dxvk(base):
+def fetch_dxvk(base, arch="x64"):
     manifest = json.loads((ROOT / "resources/steam-dxvk.json").read_text())
-    target = base / "steam-support" / ("dxvk-" + manifest["version"])
-    if all(signature(target / name) == sha for name, sha in manifest["files"].items()):
+    files = manifest["files"] if arch == "x64" else manifest["files_x32"]
+    target = base / "steam-support" / ("dxvk-" + manifest["version"] + ("" if arch == "x64" else "-x32"))
+    if all(signature(target / name) == sha for name, sha in files.items()):
         return target
     target.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=target.parent) as work:
@@ -116,7 +121,7 @@ def fetch_dxvk(base):
                         manifest["url"], "--output", str(archive)], check=True)
         if signature(archive) != manifest["sha256"]:
             raise ValueError("DXVK download checksum mismatch; game unchanged")
-        wanted = {manifest["archive_root"] + "/x64/" + name: name for name in FILES}
+        wanted = {manifest["archive_root"] + "/" + arch + "/" + name: name for name in FILES}
         seen = set()
         with tarfile.open(archive, "r:gz") as tar:
             for member in tar:
@@ -131,7 +136,7 @@ def fetch_dxvk(base):
                 seen.add(name)
                 with tar.extractfile(member) as source:
                     (work / name).write_bytes(source.read())
-        if seen != set(FILES) or any(signature(work / n) != sha for n, sha in manifest["files"].items()):
+        if seen != set(FILES) or any(signature(work / n) != sha for n, sha in files.items()):
             raise ValueError("DXVK files failed checksum verification")
         target.mkdir(exist_ok=True)
         for name in FILES:
@@ -141,7 +146,7 @@ def fetch_dxvk(base):
 
 def configure(base, prefix, runtime, game, mode):
     game = game.expanduser().resolve(strict=True)
-    validate_game(game)
+    arch = validate_game(game)
     registry = prefix / "user.reg"
     if not registry.is_file() or registry.is_symlink():
         raise ValueError("Install Steam first: soju steam-install")
@@ -159,6 +164,8 @@ def configure(base, prefix, runtime, game, mode):
     if mode == "status":
         return {"game": str(game), "renderer": state["renderer"] if state else "unmanaged",
                 "overrides": current}
+    if arch == "x32" and mode == "dxmt":
+        raise ValueError("DXMT is 64-bit only; for a 32-bit game use dxvk or reset")
     session.require_idle(runtime)
     # Reset remains available if the runtime has been removed or damaged.
     if mode != "reset" and (not (runtime / ".soju-runtime").is_file() or
@@ -179,7 +186,7 @@ def configure(base, prefix, runtime, game, mode):
         for name, sha in state["original_files"].items():
             if sha is not None and signature(backup / name) != sha:
                 raise ValueError("Renderer recovery copy is missing or changed")
-    payload = fetch_dxvk(base) if mode == "dxvk" else None
+    payload = fetch_dxvk(base, arch) if mode == "dxvk" else None
     # The download can take time. Recheck before touching the game or registry.
     session.require_idle(runtime)
     if registry.read_text(encoding="utf-8", errors="surrogateescape") != text or any(
@@ -199,7 +206,9 @@ def configure(base, prefix, runtime, game, mode):
     original_state = record.read_bytes() if record.exists() else None
     before = {name: path.read_bytes() if path.exists() else None for name, path in paths.items()}
     desired = (dict.fromkeys(DLLS, "builtin") if mode == "dxmt" else
-               {"d3d11": "native", "d3d10core": "native", "dxgi": "native", "winemetal": "disabled"}
+               # 32-bit DXVK ships no dxgi.dll; Wine's builtin 32-bit DXGI is used.
+               {"d3d11": "native", "d3d10core": "native",
+                "dxgi": "native" if arch == "x64" else "builtin", "winemetal": "disabled"}
                if mode == "dxvk" else state["original_overrides"])
     # Persist recovery information before modifying any game file.
     atomic(record, json.dumps({**state, "renderer": "recovery-required",
@@ -242,7 +251,7 @@ def configure(base, prefix, runtime, game, mode):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("mode", choices=("dxvk", "dxmt", "reset", "status"))
-    parser.add_argument("game", type=Path, help="full Mac path to the game's 64-bit .exe")
+    parser.add_argument("game", type=Path, help="full Mac path to the game's .exe")
     args = parser.parse_args()
     base = Path(os.environ.get("SOJU_BASE", str(Path.home() / ".battlenet-macos"))).expanduser().resolve()
     prefix = Path(os.environ.get("WINEPREFIX", str(base / "steam-bottle"))).expanduser().resolve()
