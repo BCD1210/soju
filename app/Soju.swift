@@ -9,6 +9,15 @@ enum Launcher: String, CaseIterable, Identifiable {
     static var installable: [Launcher] { allCases.filter { $0 != .didim } }
     /// Games that run as a task of Soju until they quit, instead of through an open launcher.
     var runsInSoju: Bool { self == .xbox || self == .didim }
+    /// The macOS major version a store's games need when it is newer than Soju's own (macOS 14).
+    /// Steam's native components are built for macOS 26: resources/steam-support.json minimum_macos.
+    var minimumMacOS: Int? { self == .steam ? 26 : nil }
+    /// False when this Mac's macOS is older than the store's games need; Install is then turned off.
+    var supportedHere: Bool {
+        guard let major = minimumMacOS else { return true }
+        return ProcessInfo.processInfo.operatingSystemVersion.majorVersion >= major
+    }
+    static var macOSMajor: Int { ProcessInfo.processInfo.operatingSystemVersion.majorVersion }
     var title: String {
         switch self {
         case .battlenet: return "Battle.net"
