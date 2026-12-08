@@ -4,13 +4,13 @@
    "game": "battlenet:osi",
    "title": "Diablo II: Resurrected",
    "players": 32,
-   "minutes": 22049
+   "minutes": 24353
   },
   {
    "game": "steam:3164500",
    "title": "Schedule I",
-   "players": 13,
-   "minutes": 2590
+   "players": 15,
+   "minutes": 2685
   },
   {
    "game": "steam:3241660",
@@ -22,31 +22,37 @@
    "game": "epic:fa4240e57a3c46b39f169041b7811293",
    "title": "霍格華茲的傳承",
    "players": 9,
-   "minutes": 3441
+   "minutes": 4015
   },
   {
    "game": "steam:990080",
    "title": "Hogwarts Legacy",
    "players": 7,
-   "minutes": 3195
+   "minutes": 3692
+  },
+  {
+   "game": "steam:440",
+   "title": "Team Fortress 2",
+   "players": 7,
+   "minutes": 1638
   },
   {
    "game": "steam:250900",
    "title": "The Binding of Isaac: Rebirth",
    "players": 6,
-   "minutes": 1828
-  },
-  {
-   "game": "steam:440",
-   "title": "Team Fortress 2",
-   "players": 6,
-   "minutes": 1020
+   "minutes": 1977
   },
   {
    "game": "steam:1222140",
    "title": "Detroit: Become Human",
    "players": 6,
    "minutes": 358
+  },
+  {
+   "game": "steam:2536520",
+   "title": "Diablo II: Resurrected – Infernal Edition",
+   "players": 5,
+   "minutes": 1726
   },
   {
    "game": "steam:70",
@@ -73,16 +79,16 @@
    "minutes": 197
   },
   {
-   "game": "steam:2536520",
-   "title": "Diablo II: Resurrected – Infernal Edition",
-   "players": 4,
-   "minutes": 1369
+   "game": "steam:1422450",
+   "title": "Deadlock",
+   "players": 5,
+   "minutes": 174
   },
   {
    "game": "steam:19680",
    "title": "Alice: Madness Returns",
    "players": 4,
-   "minutes": 865
+   "minutes": 895
   },
   {
    "game": "steam:570940",
@@ -136,13 +142,19 @@
    "game": "steam:2142790",
    "title": "Fields of Mistria",
    "players": 3,
-   "minutes": 1953
+   "minutes": 2063
   },
   {
    "game": "steam:10",
    "title": "Counter-Strike",
    "players": 3,
    "minutes": 1137
+  },
+  {
+   "game": "steam:1621690",
+   "title": "Core Keeper",
+   "players": 3,
+   "minutes": 756
   },
   {
    "game": "steam:374320",
@@ -157,22 +169,22 @@
    "minutes": 340
   },
   {
-   "game": "steam:284160",
-   "title": "BeamNG.drive",
+   "game": "battlenet:s1",
+   "title": "StarCraft: Remastered",
    "players": 3,
-   "minutes": 160
-  },
-  {
-   "game": "steam:1422450",
-   "title": "Deadlock",
-   "players": 3,
-   "minutes": 153
+   "minutes": 224
   },
   {
    "game": "steam:242760",
    "title": "The Forest",
    "players": 3,
-   "minutes": 144
+   "minutes": 175
+  },
+  {
+   "game": "steam:284160",
+   "title": "BeamNG.drive",
+   "players": 3,
+   "minutes": 160
   },
   {
    "game": "steam:1213210",
@@ -193,6 +205,12 @@
    "minutes": 46
   },
   {
+   "game": "steam:1721470",
+   "title": "Poppy Playtime",
+   "players": 3,
+   "minutes": 20
+  },
+  {
    "game": "steam:3949040",
    "title": "RV There Yet?",
    "players": 3,
@@ -208,7 +226,7 @@
    "game": "steam:1158160",
    "title": "Coral Island",
    "players": 2,
-   "minutes": 2268
+   "minutes": 2540
   },
   {
    "game": "steam:934700",
@@ -217,16 +235,16 @@
    "minutes": 2207
   },
   {
+   "game": "steam:1566200",
+   "title": "Tape to Tape",
+   "players": 2,
+   "minutes": 2197
+  },
+  {
    "game": "steam:2168680",
    "title": "Nuclear Option",
    "players": 2,
    "minutes": 2165
-  },
-  {
-   "game": "steam:1566200",
-   "title": "Tape to Tape",
-   "players": 2,
-   "minutes": 1683
   },
   {
    "game": "steam:80",
@@ -235,16 +253,16 @@
    "minutes": 1119
   },
   {
+   "game": "steam:4348910",
+   "title": "Probably Stolen",
+   "players": 2,
+   "minutes": 948
+  },
+  {
    "game": "steam:784150",
    "title": "Workers & Resources: Soviet Republic",
    "players": 2,
    "minutes": 855
-  },
-  {
-   "game": "steam:4348910",
-   "title": "Probably Stolen",
-   "players": 2,
-   "minutes": 851
   },
   {
    "game": "steam:1180660",
@@ -277,28 +295,22 @@
    "minutes": 548
   },
   {
-   "game": "steam:1621690",
-   "title": "Core Keeper",
-   "players": 2,
-   "minutes": 251
-  },
-  {
    "game": "steam:3722330",
    "title": "Shift At Midnight",
    "players": 2,
    "minutes": 239
   },
   {
+   "game": "steam:361420",
+   "title": "ASTRONEER",
+   "players": 2,
+   "minutes": 196
+  },
+  {
    "game": "steam:1222690",
    "title": "Dragon Age™ Inquisition",
    "players": 2,
    "minutes": 195
-  },
-  {
-   "game": "battlenet:s1",
-   "title": "StarCraft: Remastered",
-   "players": 2,
-   "minutes": 188
   },
   {
    "game": "steam:766570",
@@ -355,12 +367,6 @@
    "minutes": 12
   },
   {
-   "game": "steam:1721470",
-   "title": "Poppy Playtime",
-   "players": 2,
-   "minutes": 10
-  },
-  {
    "game": "xbox:9MWXF3SRD7QN",
    "title": "BALL x PIT",
    "players": 2,
@@ -371,6 +377,12 @@
    "title": "The Secret of Monkey Island: Special Edition",
    "players": 2,
    "minutes": 7
+  },
+  {
+   "game": "steam:945360",
+   "title": "Among Us",
+   "players": 2,
+   "minutes": 5
   },
   {
    "game": "steam:2807960",
@@ -394,7 +406,7 @@
    "game": "steam:1658280",
    "title": "Eiyuden Chronicle: Hundred Heroes",
    "players": 1,
-   "minutes": 2146
+   "minutes": 2206
   },
   {
    "game": "steam:1223750",
@@ -406,13 +418,19 @@
    "game": "steam:40970",
    "title": "Stronghold Crusader HD",
    "players": 1,
-   "minutes": 1301
+   "minutes": 1429
   },
   {
    "game": "xbox:9MT5NJ5W7B8Z",
    "title": "Hogwarts Legacy",
    "players": 1,
-   "minutes": 1235
+   "minutes": 1243
+  },
+  {
+   "game": "steam:5472080",
+   "title": "SHRED A BILLION",
+   "players": 1,
+   "minutes": 1162
   },
   {
    "game": "steam:489830",
@@ -425,12 +443,6 @@
    "title": "Wandering Sword",
    "players": 1,
    "minutes": 839
-  },
-  {
-   "game": "steam:5472080",
-   "title": "SHRED A BILLION",
-   "players": 1,
-   "minutes": 732
   },
   {
    "game": "steam:1912410",
@@ -451,6 +463,12 @@
    "minutes": 560
   },
   {
+   "game": "steam:5285160",
+   "title": "Silk Collector: Tidy Up the Clothing Store!",
+   "players": 1,
+   "minutes": 553
+  },
+  {
    "game": "steam:4935510",
    "title": "Cellar Keeper",
    "players": 1,
@@ -469,10 +487,10 @@
    "minutes": 521
   },
   {
-   "game": "steam:5285160",
-   "title": "Silk Collector: Tidy Up the Clothing Store!",
+   "game": "steam:2321470",
+   "title": "Deep Rock Galactic: Survivor",
    "players": 1,
-   "minutes": 488
+   "minutes": 422
   },
   {
    "game": "steam:365160",
@@ -511,6 +529,12 @@
    "minutes": 291
   },
   {
+   "game": "steam:1100140",
+   "title": "東方風神録 〜 Mountain of Faith.",
+   "players": 1,
+   "minutes": 276
+  },
+  {
    "game": "steam:3070070",
    "title": "TCG Card Shop Simulator",
    "players": 1,
@@ -541,12 +565,6 @@
    "minutes": 202
   },
   {
-   "game": "steam:1100140",
-   "title": "東方風神録 〜 Mountain of Faith.",
-   "players": 1,
-   "minutes": 201
-  },
-  {
    "game": "steam:1705180",
    "title": "Gunner, HEAT, PC!",
    "players": 1,
@@ -559,6 +577,12 @@
    "minutes": 194
   },
   {
+   "game": "steam:949230",
+   "title": "Cities: Skylines II",
+   "players": 1,
+   "minutes": 183
+  },
+  {
    "game": "steam:681820",
    "title": "Sword and Fairy 4",
    "players": 1,
@@ -569,6 +593,12 @@
    "title": "Just Cause 4",
    "players": 1,
    "minutes": 173
+  },
+  {
+   "game": "steam:2870790",
+   "title": "Dumpster Gang",
+   "players": 1,
+   "minutes": 169
   },
   {
    "game": "steam:4072240",
@@ -599,6 +629,12 @@
    "title": "Monster Hunter: World",
    "players": 1,
    "minutes": 135
+  },
+  {
+   "game": "steam:4380490",
+   "title": "Cat Mail Co.",
+   "players": 1,
+   "minutes": 131
   },
   {
    "game": "steam:585420",
@@ -635,12 +671,6 @@
    "title": "Unsorted Horror",
    "players": 1,
    "minutes": 108
-  },
-  {
-   "game": "steam:2870790",
-   "title": "Dumpster Gang",
-   "players": 1,
-   "minutes": 103
   },
   {
    "game": "steam:1977530",
@@ -739,10 +769,10 @@
    "minutes": 75
   },
   {
-   "game": "steam:361420",
-   "title": "ASTRONEER",
+   "game": "steam:739630",
+   "title": "Phasmophobia",
    "players": 1,
-   "minutes": 74
+   "minutes": 75
   },
   {
    "game": "steam:5175310",
@@ -755,12 +785,6 @@
    "title": "Find The Needle Demo",
    "players": 1,
    "minutes": 67
-  },
-  {
-   "game": "steam:2321470",
-   "title": "Deep Rock Galactic: Survivor",
-   "players": 1,
-   "minutes": 64
   },
   {
    "game": "steam:312520",
@@ -837,6 +861,12 @@
   {
    "game": "steam:1378990",
    "title": "Crash Bandicoot™ 4: It’s About Time",
+   "players": 1,
+   "minutes": 32
+  },
+  {
+   "game": "steam:3759660",
+   "title": "Krodha Playtest",
    "players": 1,
    "minutes": 32
   },
@@ -1075,6 +1105,18 @@
    "minutes": 10
   },
   {
+   "game": "steam:1384160",
+   "title": "GUILTY GEAR -STRIVE-",
+   "players": 1,
+   "minutes": 9
+  },
+  {
+   "game": "steam:4474710",
+   "title": "FINAL FANTASY RESONANCE DEMO",
+   "players": 1,
+   "minutes": 9
+  },
+  {
    "game": "steam:552500",
    "title": "Warhammer: Vermintide 2",
    "players": 1,
@@ -1101,6 +1143,12 @@
   {
    "game": "steam:1799840",
    "title": "Queen's Domain",
+   "players": 1,
+   "minutes": 8
+  },
+  {
+   "game": "steam:5229450",
+   "title": "Hammer These Nails!",
    "players": 1,
    "minutes": 8
   },
@@ -1185,6 +1233,12 @@
   {
    "game": "steam:11020",
    "title": "TrackMania Nations Forever",
+   "players": 1,
+   "minutes": 4
+  },
+  {
+   "game": "steam:1113000",
+   "title": "Persona 4 Golden",
    "players": 1,
    "minutes": 4
   },
