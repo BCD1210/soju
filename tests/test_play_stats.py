@@ -113,6 +113,52 @@ class PlayStats(unittest.TestCase):
                 ps.main(['library'])
                 self.assertEqual(len(sent), 2)
 
+    def test_library_is_sent_again_once_a_day_while_it_stays_the_same(self):
+        with tempfile.TemporaryDirectory() as d:
+            base = Path(d)
+            (base / 'logs').mkdir()
+            snap = {'games': [{'id': 'steam:1', 'platform': 'steam', 'title': 'A', 'install_path': '/x/A'}]}
+            (base / 'logs/library-scan.log').write_text(json.dumps(snap))
+            (base / 'stats-library-sent').write_text(ps.library_digest(ps.library_payload(snap)) + '\n')  # older stamp
+            sent = []
+            with mock.patch.object(ps, 'BASE', base), mock.patch.object(ps, 'OFF', base / 'off'), \
+                 mock.patch.object(ps, 'send', side_effect=lambda p: sent.append(p) or True):
+                ps.main(['library']); ps.main(['library'])
+                self.assertEqual(len(sent), 1)              # once today, then not again today
+                day = ps.library_digest(ps.library_payload(snap)) + ' 2000-01-01\n'
+                (base / 'stats-library-sent').write_text(day)
+                ps.main(['library'])
+                self.assertEqual(len(sent), 2)              # a new day sends it again
+
+    def test_watch_counts_games_started_from_battle_net_as_store(self):
+        snap = {'games': [
+            {'id': 'battlenet:osi', 'platform': 'battlenet', 'title': 'D2R',
+             'install_path': '/b/drive_c/Program Files (x86)/Diablo II Resurrected'},
+            {'id': 'steam:1', 'platform': 'steam', 'title': 'A', 'install_path': '/s/drive_c/Steam/steamapps/common/A'}]}
+        bnet = 'c:\\program files (x86)\\battle.net\\battle.net.exe --in-process-gpu'
+        game = 'c:\\program files (x86)\\diablo ii resurrected\\d2r.exe'
+        steam_game = 'c:\\steam\\steamapps\\common\\a\\a.exe'
+        frames = [bnet] * 2 + [bnet + '\n' + game + '\n' + steam_game] * 10 + [bnet] * 4 + [''] * 4
+        it = iter(frames)
+        clock, got = Clock(), []
+        with tempfile.TemporaryDirectory() as d, mock.patch.object(ps, 'BASE', Path(d)), \
+             mock.patch.object(ps, 'STEAM_GRACE', 0):
+            ps.watch(clock=clock.now, sleep=clock.sleep, poll=20, table=lambda: next(it, ''),
+                     snapshot=lambda: snap, deliver=lambda *x: got.append(x), launcher='battlenet')
+        self.assertEqual(got, [('battlenet:osi', 'D2R', 'battlenet', True, 3, 'store')])
+
+    def test_watch_command_takes_a_store_and_one_watcher_runs_per_store(self):
+        calls = []
+        with tempfile.TemporaryDirectory() as d, mock.patch.object(ps, 'BASE', Path(d)), \
+             mock.patch.object(ps, 'OFF', Path(d) / 'off'), \
+             mock.patch.object(ps, 'watch', side_effect=lambda **k: calls.append(k)):
+            ps.main(['watch', 'epic'])
+            held = ps.claim('epic-watch')
+            ps.main(['watch', 'epic'])                      # already watched: returns at once
+            ps.main(['watch'])                              # Steam still defaults
+            held.unlink()
+        self.assertEqual(calls, [{'launcher': 'epic'}, {'launcher': 'steam'}])
+
     def test_a_game_is_counted_once_at_a_time(self):
         with tempfile.TemporaryDirectory() as d:
             with mock.patch.object(ps, 'BASE', Path(d)):

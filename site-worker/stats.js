@@ -5,7 +5,7 @@
 //   play:    games [{game, title, launcher, minutes}]  adds minutes to that install's total for the game
 //   library: games [{game, title, launcher}]           replaces that install's list of installed games
 //   launch:  games [{game, title, launcher, result, how, why?, detail?, ac?}] counts one start: result ran | quick_exit | no_start,
-//            how soju (the library's Play button) | steam (Steam's own window)
+//            how soju (the library's Play button) | steam (Steam's own window) | store (Battle.net, Epic or GOG's own window)
 // Per-game totals feed the "Plays" label on the game pages (site/soju_plays.py); nothing about one install is published.
 
 const json = (body, status = 200, extra = {}) => new Response(JSON.stringify(body), {
@@ -23,7 +23,7 @@ const RESULTS = new Set(["ran", "quick_exit", "no_start"]);
 const WHY = new Set(["crash", "missing_dll", "graphics", "memory", "dotnet", "launcher_open", "launcher_closed", "steam_error", "steam_waiting", "steam_updating", "bnet_launched", "bnet_session", "bnet_updating", "bnet_signin", "steam_exit"]);
 const AC = new Set(["eac", "battleye", "vanguard", "gameguard", "xigncode", "punkbuster"]);
 const name = (v) => { const s = text(v, 40); return /^[A-Za-z0-9._+-]*$/.test(s) ? s : ""; };
-const HOW = new Set(["soju", "steam"]);
+const HOW = new Set(["soju", "steam", "store"]);
 let ready = false, minute = 0, count = 0, perAddress = new Map();
 
 const text = (v, n) => String(v ?? "").replace(/[\u0000-\u001f]/g, " ").trim().slice(0, n);

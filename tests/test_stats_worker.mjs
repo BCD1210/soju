@@ -41,6 +41,15 @@ test("unknown results, ways of starting and kinds are refused or ignored", async
   assert.equal(res.status, 400);
 });
 
+test("a game started from a store's own window is counted as how store", async () => {
+  const db = fakeDb();
+  await stats(post({ id, kind: "launch", games: [{ game: "battlenet:d2r", title: "D2R", launcher: "battlenet", result: "ran", how: "store" }] },
+    "10.0.0.4"), { STATS: db });
+  const rows = db.ran.filter((s) => s.sql.startsWith("INSERT INTO launches"));
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0].args[5], "store");
+});
+
 test("play minutes still need to be between 1 and 720", async () => {
   const db = fakeDb();
   await stats(post({ id, kind: "play", games: [{ game: "steam:1", launcher: "steam", minutes: 0 },

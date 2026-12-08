@@ -12,10 +12,12 @@
       The log itself is never sent.
       When the game did not run, the last line it prints starts with "soju: " and says what to do; the app
       shows it. Followed with sharing off too, for that and for the local play log; nothing is sent then.
-  soju stats watch
-      While Steam runs, counts games started from Steam's own window the same way.
+  soju stats watch [steam|battlenet|epic|gog]
+      While that store runs, counts games started from its own window the same way
+      (how: steam for Steam's window, store for the others).
   soju stats library
-      Which games are installed (library id, title, store), only when that list changed.
+      Which games are installed (library id, title, store): when that list changed, and at most
+      once a day otherwise, so the site can count installs that opened Soju that week.
   soju stats on | off | status
 
 Each finished game is also written to play-log.jsonl in the Soju folder (start, minutes, game,
@@ -403,13 +405,22 @@ def report(game, title, launcher, started, minutes, how, extra=None):
 
 STEAM_PROCESS = "\\steam\\steam.exe"
 STEAM_GRACE = 5 * 60              # Steam may take this long to show its window
+# The store's own process, seen in `ps` while it is open. Games started from these windows were not counted
+# before, so players who press Play in Battle.net or Epic looked inactive.
+STORE_PROCESS = {"steam": STEAM_PROCESS, "battlenet": "battle.net.exe", "epic": "epicgameslauncher.exe",
+                 "gog": "galaxyclient.exe"}
 
 
 def steam_games(snapshot):
     """Installed Steam games with the strings their processes carry."""
+    return store_games(snapshot, "steam")
+
+
+def store_games(snapshot, launcher):
+    """Installed games of one store with the strings their processes carry."""
     out = {}
     for g in snapshot.get("games", []):
-        if g.get("platform") != "steam" or not installed(g):
+        if g.get("platform") != launcher or not installed(g):
             continue
         found = needles(g.get("install_path"))
         if found:
@@ -417,8 +428,8 @@ def steam_games(snapshot):
     return out
 
 
-def load_snapshot():
-    """Steam games as installed now: read from Steam's own records, so a game installed after the
+def load_snapshot(launcher="steam"):
+    """A store's games as installed now: read from the store's own records, so a game installed after the
     library's last refresh is counted too. Falls back to that refresh's list."""
     try:
         import importlib.util
@@ -427,7 +438,7 @@ def load_snapshot():
         module = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(module)
         lib = module.Library(BASE)
-        lib.steam()
+        getattr(lib, launcher)()
         return {"games": list(lib.games.values())}
     except Exception:
         pass
@@ -437,17 +448,21 @@ def load_snapshot():
         return {}
 
 
-def watch(clock=time.monotonic, sleep=time.sleep, poll=POLL, table=None, snapshot=load_snapshot, deliver=report):
-    """While Steam runs, count the games started from Steam's own window. A game that the
+def watch(clock=time.monotonic, sleep=time.sleep, poll=POLL, table=None, snapshot=load_snapshot, deliver=report,
+          launcher="steam"):
+    """While the store runs, count the games started from its own window. A game that the
     library's Play button is already counting (its lock is held) is left to that count.
     Turning sharing off stops the watch at once and drops what it was counting."""
     table = table or (lambda: run("ps", "-axww", "-o", "command=").lower())
+    if snapshot is load_snapshot:
+        snapshot = lambda: load_snapshot(launcher)  # noqa: E731
+    process = STORE_PROCESS[launcher]
     begun = clock()
     games, seen, missing, polls, marks = {}, {}, 0, 0, {}
     try:
         while True:
             if polls % 15 == 0:
-                games = steam_games(snapshot())
+                games = store_games(snapshot(), launcher)
             polls += 1
             sleep(poll)
             now = clock()
@@ -456,7 +471,7 @@ def watch(clock=time.monotonic, sleep=time.sleep, poll=POLL, table=None, snapsho
                     seen.pop(gid)["lock"].unlink(missing_ok=True)
                 return
             lines = table().splitlines()
-            missing = 0 if any(STEAM_PROCESS in line for line in lines) else missing + 1
+            missing = 0 if any(process in line for line in lines) else missing + 1
             for gid, (title, found, path) in games.items():
                 up = any(n in line for line in lines for n in found)
                 st = seen.get(gid)
@@ -471,25 +486,26 @@ def watch(clock=time.monotonic, sleep=time.sleep, poll=POLL, table=None, snapsho
                 elif st is not None:
                     st["misses"] += 1
                     if st["misses"] >= GONE_AFTER:
-                        finish(gid, seen.pop(gid), poll, deliver)
-            marks = {gid: log_marks(gid, "steam") for gid in games if gid not in seen}
+                        finish(gid, seen.pop(gid), poll, deliver, launcher)
+            marks = {gid: log_marks(gid, launcher) for gid in games if gid not in seen}
             if missing >= GONE_AFTER and now - begun > STEAM_GRACE:
                 break
             if now - begun > 24 * 3600:
                 break
     finally:
         for gid in list(seen):
-            finish(gid, seen.pop(gid), poll, deliver)
+            finish(gid, seen.pop(gid), poll, deliver, launcher)
 
 
-def finish(gid, st, poll, deliver):
+def finish(gid, st, poll, deliver, launcher="steam"):
     st["lock"].unlink(missing_ok=True)
     minutes = int((st["last"] - st["first"] + poll) // 60)
-    extra = reason(True, minutes, st.get("marks"), st.get("found") or (), st.get("path"), "steam", gid)
+    extra = reason(True, minutes, st.get("marks"), st.get("found") or (), st.get("path"), launcher, gid)
+    how = "steam" if launcher == "steam" else "store"
     if extra:
-        deliver(gid, st["title"], "steam", True, minutes, "steam", extra)
+        deliver(gid, st["title"], launcher, True, minutes, how, extra)
     else:
-        deliver(gid, st["title"], "steam", True, minutes, "steam")
+        deliver(gid, st["title"], launcher, True, minutes, how)
 
 
 def post(body):
@@ -572,7 +588,8 @@ def main(argv):
     p.add_argument("--path", default="")
     p.add_argument("--pid", type=int)
     sub.add_parser("library")
-    sub.add_parser("watch")
+    w = sub.add_parser("watch")
+    w.add_argument("launcher", nargs="?", default="steam", choices=sorted(STORE_PROCESS))
     for name in ("on", "off", "status"):
         sub.add_parser(name)
     a = ap.parse_args(argv)
@@ -599,20 +616,26 @@ def main(argv):
         except (OSError, ValueError):
             return 0
         payload = library_payload(snapshot)
-        # Sent only when the list of installed games changed since the last time it went through.
+        # Sent when the list of installed games changed since the last time it went through, and otherwise at
+        # most once a day: the site counts an install as active in a week when Soju was opened in it, not only
+        # when a game was started from the Play button or Steam's window.
         stamp = BASE / "stats-library-sent"
-        digest = library_digest(payload)
-        if not payload["games"] or (stamp.exists() and stamp.read_text().strip() == digest):
+        mark = library_digest(payload) + " " + datetime.now().date().isoformat()
+        try:
+            sent = stamp.read_text().strip()
+        except OSError:
+            sent = ""
+        if not payload["games"] or sent == mark:
             return 0
         if send(payload):
-            stamp.write_text(digest + "\n")
+            stamp.write_text(mark + "\n")
         return 0
     if a.cmd == "watch":
-        lock = claim("steam-watch")
+        lock = claim(a.launcher + "-watch")
         if lock is None:
-            return 0   # Steam is already being watched
+            return 0   # this store is already being watched
         try:
-            watch()
+            watch(launcher=a.launcher)
         finally:
             lock.unlink(missing_ok=True)
         return 0
