@@ -206,6 +206,9 @@ esac
 
 case "$MODE" in
   battlenet)   # Battle.net launcher (log in, then Play for online)
+    # Count games started from Battle.net's own window too (play counts; nothing is sent when they are off,
+    # and only one watcher runs however often it is opened).
+    ( nohup python3 "$(dirname "${BASH_SOURCE[0]}")/play-stats.py" watch battlenet >/dev/null 2>&1 & )
     # Battle.net.exe is started directly, not through "Battle.net Launcher.exe":
     # CrossOver's private compat DB (compatdb-*.dat) injects
     # --in-process-gpu --use-gl=swiftshader for Battle.net.exe. Without them CEF
@@ -272,6 +275,9 @@ case "$MODE" in
     exec "$ENGINE/bin/wine" "D2R.exe" "${@:2}"
     ;;
   epic)        # Epic Games Launcher, same engine and env as Battle.net (verified 2026-08-29)
+    # Count games started from Epic's own window too (play counts; nothing is sent when they are off,
+    # and only one watcher runs however often it is opened).
+    ( nohup python3 "$(dirname "${BASH_SOURCE[0]}")/play-stats.py" watch epic >/dev/null 2>&1 & )
     # Runs as-is: Epic's CEF (EpicWebHelper) keeps its GPU process alive here,
     # so none of the Battle.net command-line switches are needed.
     # Closing the window hides it, exactly like on Windows: Epic's tray icon
@@ -310,6 +316,9 @@ case "$MODE" in
     sleep 2; [ ! -x "$SWEEP" ] || "$SWEEP"
     ;;
   gog)         # GOG GALAXY, same engine and env as Battle.net (verified 2026-08-30)
+    # Count games started from GOG GALAXY's own window too (play counts; nothing is sent when they are off,
+    # and only one watcher runs however often it is opened).
+    ( nohup python3 "$(dirname "${BASH_SOURCE[0]}")/play-stats.py" watch gog >/dev/null 2>&1 & )
     # GOG GALAXY 2.x is Qt6 + QtWebEngine. Its D3D11 compositing path needs
     # IDXGIResource, which D3DMetal's DXGI does not implement, so the window
     # stays black unless Chromium runs on the CPU (--disable-gpu). GOG
