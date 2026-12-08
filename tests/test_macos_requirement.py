@@ -20,6 +20,9 @@ class MacOSRequirementTest(unittest.TestCase):
         stores = (ROOT / 'app/Accounts.swift').read_text()
         self.assertIn('.disabled(model.busy || !launcher.supportedHere)', stores)
         self.assertIn('Steam games need macOS 26. On this Mac, install Epic Games', stores)
+        # A Steam game's own Install button in the library says why instead of sending people to Stores.
+        install = stores.split('func installOwnedGame', 1)[1]
+        self.assertLess(install.index('!game.platform.supportedHere'), install.index('!installed.contains(game.platform)'))
         library = (ROOT / 'app/Library.swift').read_text()
         self.assertIn('Launcher.steam.supportedHere', library)
 

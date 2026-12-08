@@ -179,6 +179,11 @@ extension SojuModel {
     }
     func installOwnedGame(_ game: InstalledGame) {
         guard !busy, !game.isInstalled else { return }
+        if let major = game.platform.minimumMacOS, !game.platform.supportedHere {
+            libraryIssue = game.platform.title + " games need macOS " + String(major) + " or later, and this Mac has macOS " + String(Launcher.macOSMajor)
+                + ". Update macOS in System Settings › General › Software Update, or play Epic Games, GOG, Battle.net or Xbox PC games, which work on this Mac."
+            return
+        }
         if !installed.contains(game.platform) { libraryIssue = game.platform.title + " is not installed in Soju yet. Open Stores and press Install next to " + game.platform.title + ", then come back to this game."; return }
         if game.platform == .xbox { download(game); return }
         run(["game-install", game.id], title: "Opening " + game.platform.title + " to install " + game.title + "…")
