@@ -179,6 +179,11 @@ extension SojuModel {
     }
     func installOwnedGame(_ game: InstalledGame) {
         guard !busy, !game.isInstalled else { return }
+        if let major = game.platform.minimumMacOS, !game.platform.supportedHere {
+            libraryIssue = game.platform.title + " games need macOS " + String(major) + " or later, and this Mac has macOS " + String(Launcher.macOSMajor)
+                + ". Update macOS in System Settings › General › Software Update, or play Epic Games, GOG, Battle.net or Xbox PC games, which work on this Mac."
+            return
+        }
         if !installed.contains(game.platform) { libraryIssue = game.platform.title + " is not installed in Soju yet. Open Stores and press Install next to " + game.platform.title + ", then come back to this game."; return }
         if game.platform == .xbox { download(game); return }
         run(["game-install", game.id], title: "Opening " + game.platform.title + " to install " + game.title + "…")
@@ -336,6 +341,12 @@ struct AccountsView: View {
                         if index > 0 { Divider() }
                         storeRow(launcher)
                         if launcher == .steam && model.installed.contains(.steam) { detail { steamMode } }
+                        if !launcher.supportedHere && !model.installed.contains(launcher) {
+                            detail {
+                                Text("Steam games need macOS 26. On this Mac, install Epic Games, GOG GALAXY, Battle.net or Xbox PC, or update macOS in System Settings › General › Software Update.")
+                                    .font(.system(size: 12)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                            }
+                        }
                         if launcher == .gog && users.count > 1 {
                             detail {
                                 Picker("Galaxy account", selection: $userID) {
@@ -406,6 +417,9 @@ struct AccountsView: View {
     private func status(_ launcher: Launcher) -> String {
         let installed = model.installed.contains(launcher)
         let count = installedGames(launcher)
+        if !installed, let major = launcher.minimumMacOS, !launcher.supportedHere {
+            return "Needs macOS " + String(major) + " or later · this Mac has macOS " + String(Launcher.macOSMajor)
+        }
         var parts = [!installed ? "Not installed" : count == 0 ? "Installed" : count == 1 ? "1 game installed" : String(count) + " games installed"]
         if Self.imported.contains(launcher) {
             if let value = summary(launcher) { parts.append(summaryLine(value)) }
@@ -427,7 +441,9 @@ struct AccountsView: View {
             if launcher == .xbox, model.signInTask != nil { Button("Cancel") { model.cancelSignIn() } }
             if !installed {
                 Button("Install") { task(launcher, ["install", launcher.rawValue], "Installing " + launcher.title + "…") }
-                    .buttonStyle(.borderedProminent).disabled(model.busy).accessibilityLabel("Install " + launcher.title)
+                    .buttonStyle(.borderedProminent).disabled(model.busy || !launcher.supportedHere)
+                    .help(launcher.supportedHere ? "" : launcher.title + " games need macOS " + String(launcher.minimumMacOS ?? 0) + " or later. Update macOS in System Settings › General › Software Update.")
+                    .accessibilityLabel("Install " + launcher.title)
             } else if importable && !connected {
                 Button(launcher == .gog ? "Import games" : "Sign in") { signIn(launcher) }
                     .buttonStyle(.borderedProminent).disabled(model.accountBusy || (launcher == .gog && gogBlocked))

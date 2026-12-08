@@ -439,7 +439,8 @@ struct LibraryView: View {
                         .font(.system(size: 46, weight: .light)).foregroundStyle(green)
                     Text(model.scanning ? "Finding your games…" : model.games.isEmpty ? "Your library starts here" : "No games to show")
                         .font(.system(size: 23, weight: .semibold))
-                    Text(model.games.isEmpty ? "Open Stores to install a launcher,\nor sign in to Steam, GOG or Xbox to see the games you own." : page == "favorites" ? "Star a game in your library to keep it here." : "Try another search or platform filter.")
+                    Text(model.games.isEmpty ? (Launcher.steam.supportedHere ? "Open Stores to install a launcher,\nor sign in to Steam, GOG or Xbox to see the games you own."
+                                                : "Open Stores to install Epic Games, GOG GALAXY, Battle.net or Xbox PC.\nSteam games need macOS 26 or later.") : page == "favorites" ? "Star a game in your library to keep it here." : "Try another search or platform filter.")
                         .font(.system(size: 13)).foregroundStyle(.secondary).multilineTextAlignment(.center)
                     Button(model.games.isEmpty ? "Open Stores" : "Show all games") {
                         if model.games.isEmpty { page = "accounts" }
