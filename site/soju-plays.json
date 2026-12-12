@@ -3,8 +3,8 @@
   {
    "game": "battlenet:osi",
    "title": "Diablo II: Resurrected",
-   "players": 41,
-   "minutes": 32037
+   "players": 45,
+   "minutes": 35361
   },
   {
    "game": "steam:3164500",
@@ -15,20 +15,20 @@
   {
    "game": "epic:fa4240e57a3c46b39f169041b7811293",
    "title": "霍格華茲的傳承",
-   "players": 12,
-   "minutes": 5068
+   "players": 13,
+   "minutes": 5517
   },
   {
    "game": "steam:3241660",
    "title": "R.E.P.O.",
-   "players": 11,
-   "minutes": 2026
+   "players": 13,
+   "minutes": 2375
   },
   {
    "game": "steam:990080",
    "title": "Hogwarts Legacy",
    "players": 8,
-   "minutes": 3946
+   "minutes": 4344
   },
   {
    "game": "steam:440",
@@ -46,25 +46,31 @@
    "game": "steam:250900",
    "title": "The Binding of Isaac: Rebirth",
    "players": 6,
-   "minutes": 2174
+   "minutes": 2229
   },
   {
    "game": "steam:70",
    "title": "Half-Life",
    "players": 6,
-   "minutes": 1328
+   "minutes": 1480
   },
   {
    "game": "steam:1449850",
    "title": "Yu-Gi-Oh!  Master Duel",
    "players": 6,
-   "minutes": 1099
+   "minutes": 1151
   },
   {
    "game": "steam:1599600",
    "title": "PlateUp!",
    "players": 6,
    "minutes": 935
+  },
+  {
+   "game": "steam:4150720",
+   "title": "PUKEY GODDESS SHOT TRICK",
+   "players": 6,
+   "minutes": 448
   },
   {
    "game": "steam:1222140",
@@ -85,22 +91,28 @@
    "minutes": 238
   },
   {
+   "game": "steam:1422450",
+   "title": "Deadlock",
+   "players": 6,
+   "minutes": 176
+  },
+  {
    "game": "steam:2536520",
    "title": "Diablo II: Resurrected – Infernal Edition",
    "players": 5,
-   "minutes": 3044
+   "minutes": 3088
+  },
+  {
+   "game": "steam:570940",
+   "title": "DARK SOULS™: REMASTERED",
+   "players": 5,
+   "minutes": 1313
   },
   {
    "game": "steam:3564740",
    "title": "Where Winds Meet",
    "players": 5,
    "minutes": 315
-  },
-  {
-   "game": "steam:1422450",
-   "title": "Deadlock",
-   "players": 5,
-   "minutes": 174
   },
   {
    "game": "steam:1687950",
@@ -115,16 +127,16 @@
    "minutes": 1615
   },
   {
-   "game": "steam:570940",
-   "title": "DARK SOULS™: REMASTERED",
-   "players": 4,
-   "minutes": 1307
-  },
-  {
    "game": "steam:10",
    "title": "Counter-Strike",
    "players": 4,
-   "minutes": 1181
+   "minutes": 1333
+  },
+  {
+   "game": "steam:1174180",
+   "title": "Red Dead Redemption 2",
+   "players": 4,
+   "minutes": 555
   },
   {
    "game": "steam:2357570",
@@ -148,13 +160,25 @@
    "game": "steam:2344520",
    "title": "Diablo® IV",
    "players": 3,
-   "minutes": 4290
+   "minutes": 4399
   },
   {
    "game": "steam:2142790",
    "title": "Fields of Mistria",
    "players": 3,
-   "minutes": 2481
+   "minutes": 2529
+  },
+  {
+   "game": "steam:1245620",
+   "title": "ELDEN RING",
+   "players": 3,
+   "minutes": 1918
+  },
+  {
+   "game": "steam:4348910",
+   "title": "Probably Stolen",
+   "players": 3,
+   "minutes": 1561
   },
   {
    "game": "steam:1621690",
@@ -163,10 +187,16 @@
    "minutes": 1095
   },
   {
+   "game": "steam:4594150",
+   "title": "Sir, We Have an Orc Problem",
+   "players": 3,
+   "minutes": 910
+  },
+  {
    "game": "steam:1721470",
    "title": "Poppy Playtime",
    "players": 3,
-   "minutes": 642
+   "minutes": 753
   },
   {
    "game": "steam:374320",
@@ -175,16 +205,16 @@
    "minutes": 422
   },
   {
-   "game": "steam:1174180",
-   "title": "Red Dead Redemption 2",
-   "players": 3,
-   "minutes": 420
-  },
-  {
    "game": "battlenet:s1",
    "title": "StarCraft: Remastered",
    "players": 3,
-   "minutes": 224
+   "minutes": 335
+  },
+  {
+   "game": "battlenet:fenris",
+   "title": "Diablo IV",
+   "players": 3,
+   "minutes": 329
   },
   {
    "game": "steam:242760",
@@ -193,16 +223,16 @@
    "minutes": 218
   },
   {
-   "game": "steam:4150720",
-   "title": "PUKEY GODDESS SHOT TRICK",
-   "players": 3,
-   "minutes": 213
-  },
-  {
    "game": "steam:220",
    "title": "Half-Life 2",
    "players": 3,
    "minutes": 174
+  },
+  {
+   "game": "steam:3527290",
+   "title": "PEAK",
+   "players": 3,
+   "minutes": 165
   },
   {
    "game": "steam:284160",
@@ -229,6 +259,18 @@
    "minutes": 46
   },
   {
+   "game": "steam:1997040",
+   "title": "MARVEL SNAP",
+   "players": 3,
+   "minutes": 34
+  },
+  {
+   "game": "steam:787480",
+   "title": "Phoenix Wright: Ace Attorney Trilogy",
+   "players": 3,
+   "minutes": 20
+  },
+  {
    "game": "steam:3949040",
    "title": "RV There Yet?",
    "players": 3,
@@ -244,7 +286,7 @@
    "game": "steam:1158160",
    "title": "Coral Island",
    "players": 2,
-   "minutes": 2685
+   "minutes": 2760
   },
   {
    "game": "steam:2168680",
@@ -265,22 +307,28 @@
    "minutes": 2207
   },
   {
+   "game": "steam:681820",
+   "title": "Sword and Fairy 4",
+   "players": 2,
+   "minutes": 1291
+  },
+  {
    "game": "steam:80",
    "title": "Counter-Strike: Condition Zero",
    "players": 2,
-   "minutes": 1119
+   "minutes": 1259
+  },
+  {
+   "game": "battlenet:osic",
+   "title": "Diablo II Resurrected",
+   "players": 2,
+   "minutes": 1141
   },
   {
    "game": "steam:361420",
    "title": "ASTRONEER",
    "players": 2,
    "minutes": 1047
-  },
-  {
-   "game": "steam:4348910",
-   "title": "Probably Stolen",
-   "players": 2,
-   "minutes": 967
   },
   {
    "game": "steam:784150",
@@ -301,22 +349,16 @@
    "minutes": 805
   },
   {
-   "game": "steam:1245620",
-   "title": "ELDEN RING",
-   "players": 2,
-   "minutes": 656
-  },
-  {
-   "game": "steam:4594150",
-   "title": "Sir, We Have an Orc Problem",
-   "players": 2,
-   "minutes": 629
-  },
-  {
    "game": "steam:3727090",
    "title": "Horses of Hoofprint Bay",
    "players": 2,
    "minutes": 625
+  },
+  {
+   "game": "steam:1030300",
+   "title": "Hollow Knight: Silksong",
+   "players": 2,
+   "minutes": 570
   },
   {
    "game": "steam:2950340",
@@ -325,28 +367,22 @@
    "minutes": 548
   },
   {
+   "game": "steam:2870790",
+   "title": "Dumpster Gang",
+   "players": 2,
+   "minutes": 520
+  },
+  {
    "game": "steam:1799840",
    "title": "Queen's Domain",
    "players": 2,
    "minutes": 497
   },
   {
-   "game": "steam:2870790",
-   "title": "Dumpster Gang",
+   "game": "steam:3285880",
+   "title": "MONOMOON",
    "players": 2,
-   "minutes": 454
-  },
-  {
-   "game": "steam:1030300",
-   "title": "Hollow Knight: Silksong",
-   "players": 2,
-   "minutes": 357
-  },
-  {
-   "game": "battlenet:fenris",
-   "title": "Diablo IV",
-   "players": 2,
-   "minutes": 328
+   "minutes": 297
   },
   {
    "game": "steam:3722330",
@@ -385,12 +421,6 @@
    "minutes": 107
   },
   {
-   "game": "steam:3527290",
-   "title": "PEAK",
-   "players": 2,
-   "minutes": 102
-  },
-  {
    "game": "steam:109600",
    "title": "Neverwinter",
    "players": 2,
@@ -427,14 +457,14 @@
    "minutes": 49
   },
   {
-   "game": "steam:1997040",
-   "title": "MARVEL SNAP",
+   "game": "steam:2660460",
+   "title": "Aviassembly",
    "players": 2,
-   "minutes": 19
+   "minutes": 45
   },
   {
-   "game": "steam:787480",
-   "title": "Phoenix Wright: Ace Attorney Trilogy",
+   "game": "steam:4968640",
+   "title": "Japanese Ramen Simulator",
    "players": 2,
    "minutes": 19
   },
@@ -484,13 +514,19 @@
    "game": "steam:1658280",
    "title": "Eiyuden Chronicle: Hundred Heroes",
    "players": 1,
-   "minutes": 2543
+   "minutes": 2653
   },
   {
    "game": "steam:40970",
    "title": "Stronghold Crusader HD",
    "players": 1,
    "minutes": 1845
+  },
+  {
+   "game": "steam:1203620",
+   "title": "Enshrouded",
+   "players": 1,
+   "minutes": 1691
   },
   {
    "game": "xbox:9MT5NJ5W7B8Z",
@@ -505,12 +541,6 @@
    "minutes": 1572
   },
   {
-   "game": "steam:1203620",
-   "title": "Enshrouded",
-   "players": 1,
-   "minutes": 1253
-  },
-  {
    "game": "steam:2321470",
    "title": "Deep Rock Galactic: Survivor",
    "players": 1,
@@ -523,10 +553,16 @@
    "minutes": 1162
   },
   {
-   "game": "steam:681820",
-   "title": "Sword and Fairy 4",
+   "game": "steam:949230",
+   "title": "Cities: Skylines II",
    "players": 1,
-   "minutes": 1114
+   "minutes": 1032
+  },
+  {
+   "game": "steam:1340480",
+   "title": "The Cosmic Wheel Sisterhood",
+   "players": 1,
+   "minutes": 989
   },
   {
    "game": "steam:489830",
@@ -538,19 +574,13 @@
    "game": "steam:1876890",
    "title": "Wandering Sword",
    "players": 1,
-   "minutes": 839
+   "minutes": 905
   },
   {
-   "game": "battlenet:osic",
-   "title": "Diablo II Resurrected",
+   "game": "steam:2853590",
+   "title": "Void War",
    "players": 1,
-   "minutes": 733
-  },
-  {
-   "game": "steam:1340480",
-   "title": "The Cosmic Wheel Sisterhood",
-   "players": 1,
-   "minutes": 720
+   "minutes": 791
   },
   {
    "game": "steam:3679080",
@@ -565,16 +595,16 @@
    "minutes": 642
   },
   {
-   "game": "steam:949230",
-   "title": "Cities: Skylines II",
-   "players": 1,
-   "minutes": 598
-  },
-  {
    "game": "steam:4981570",
    "title": "WandNOrder",
    "players": 1,
    "minutes": 591
+  },
+  {
+   "game": "steam:2835570",
+   "title": "Buckshot Roulette",
+   "players": 1,
+   "minutes": 557
   },
   {
    "game": "steam:5285160",
@@ -593,12 +623,6 @@
    "title": "Ready or Not",
    "players": 1,
    "minutes": 533
-  },
-  {
-   "game": "steam:2835570",
-   "title": "Buckshot Roulette",
-   "players": 1,
-   "minutes": 521
   },
   {
    "game": "steam:1705180",
@@ -667,6 +691,12 @@
    "minutes": 225
   },
   {
+   "game": "steam:239140",
+   "title": "Dying Light",
+   "players": 1,
+   "minutes": 218
+  },
+  {
    "game": "steam:746850",
    "title": "Cloudpunk",
    "players": 1,
@@ -687,6 +717,12 @@
   {
    "game": "steam:4072240",
    "title": "Woman Simulator",
+   "players": 1,
+   "minutes": 167
+  },
+  {
+   "game": "steam:4200960",
+   "title": "Thief: The Dark Project Remastered",
    "players": 1,
    "minutes": 167
   },
@@ -745,20 +781,14 @@
    "minutes": 125
   },
   {
-   "game": "steam:4200960",
-   "title": "Thief: The Dark Project Remastered",
-   "players": 1,
-   "minutes": 123
-  },
-  {
    "game": "xbox:9P5F966564FS",
    "title": "Manor Lords (Game Preview)",
    "players": 1,
    "minutes": 121
   },
   {
-   "game": "steam:3285880",
-   "title": "MONOMOON",
+   "game": "steam:1201270",
+   "title": "A Space for the Unbound",
    "players": 1,
    "minutes": 110
   },
@@ -853,6 +883,12 @@
    "minutes": 83
   },
   {
+   "game": "steam:349040",
+   "title": "NARUTO SHIPPUDEN: Ultimate Ninja STORM 4",
+   "players": 1,
+   "minutes": 81
+  },
+  {
    "game": "steam:2515020",
    "title": "FINAL FANTASY XVI",
    "players": 1,
@@ -899,12 +935,6 @@
    "title": "Find The Needle Demo",
    "players": 1,
    "minutes": 67
-  },
-  {
-   "game": "steam:1201270",
-   "title": "A Space for the Unbound",
-   "players": 1,
-   "minutes": 66
   },
   {
    "game": "steam:312520",
@@ -961,6 +991,12 @@
    "minutes": 46
   },
   {
+   "game": "steam:20920",
+   "title": "The Witcher 2: Assassins of Kings Enhanced Edition",
+   "players": 1,
+   "minutes": 40
+  },
+  {
    "game": "steam:2231450",
    "title": "Pizza Tower",
    "players": 1,
@@ -989,6 +1025,12 @@
    "title": "Black Myth: Wukong",
    "players": 1,
    "minutes": 34
+  },
+  {
+   "game": "steam:292030",
+   "title": "The Witcher 3: Wild Hunt — Remastered",
+   "players": 1,
+   "minutes": 33
   },
   {
    "game": "steam:3759660",
@@ -1041,12 +1083,6 @@
   {
    "game": "steam:1973530",
    "title": "Limbus Company",
-   "players": 1,
-   "minutes": 27
-  },
-  {
-   "game": "steam:2660460",
-   "title": "Aviassembly",
    "players": 1,
    "minutes": 27
   },
@@ -1141,8 +1177,20 @@
    "minutes": 16
   },
   {
+   "game": "battlenet:s2_cn",
+   "title": "StarCraft II",
+   "players": 1,
+   "minutes": 15
+  },
+  {
    "game": "steam:100",
    "title": "Counter-Strike: Condition Zero Deleted Scenes",
+   "players": 1,
+   "minutes": 15
+  },
+  {
+   "game": "steam:1025600",
+   "title": "Battle Realms: Zen Edition",
    "players": 1,
    "minutes": 15
   },
@@ -1207,8 +1255,8 @@
    "minutes": 11
   },
   {
-   "game": "steam:2853590",
-   "title": "Void War",
+   "game": "steam:728880",
+   "title": "Overcooked! 2",
    "players": 1,
    "minutes": 11
   },
@@ -1235,6 +1283,12 @@
    "title": "Ys SEVEN",
    "players": 1,
    "minutes": 10
+  },
+  {
+   "game": "steam:1307550",
+   "title": "Craftopia",
+   "players": 1,
+   "minutes": 9
   },
   {
    "game": "steam:1384160",
@@ -1265,12 +1319,6 @@
    "title": "Fallout 4",
    "players": 1,
    "minutes": 9
-  },
-  {
-   "game": "battlenet:s2_cn",
-   "title": "StarCraft II",
-   "players": 1,
-   "minutes": 8
   },
   {
    "game": "steam:1248980",
@@ -1411,12 +1459,6 @@
    "minutes": 5
   },
   {
-   "game": "steam:4968640",
-   "title": "Japanese Ramen Simulator",
-   "players": 1,
-   "minutes": 5
-  },
-  {
    "game": "steam:11020",
    "title": "TrackMania Nations Forever",
    "players": 1,
@@ -1435,14 +1477,20 @@
    "minutes": 4
   },
   {
-   "game": "steam:292030",
-   "title": "The Witcher 3: Wild Hunt — Remastered",
+   "game": "steam:348510",
+   "title": "Autobahn Police Simulator",
    "players": 1,
    "minutes": 4
   },
   {
-   "game": "steam:348510",
-   "title": "Autobahn Police Simulator",
+   "game": "steam:3764200",
+   "title": "Resident Evil Requiem",
+   "players": 1,
+   "minutes": 4
+  },
+  {
+   "game": "steam:534380",
+   "title": "Dying Light 2: Reloaded Edition",
    "players": 1,
    "minutes": 4
   },
