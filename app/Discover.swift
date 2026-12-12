@@ -158,7 +158,7 @@ struct DiscoverView: View {
                 } else if let owned {
                     Button(owned.isInstalled ? "Play" : owned.platform == .steam ? "Install in Steam" : "Open Galaxy") {
                         if owned.isInstalled { model.play(owned) } else { model.installOwnedGame(owned) }
-                    }.disabled(model.busy)
+                    }.disabled(model.busy || model.launchingGames.contains(owned.id))
                 }
                 Spacer()
                 if let purchase {

@@ -336,6 +336,15 @@ sys.exit(7 if os.environ.get('FAIL_BUILD') == '1' else 0)
         x = run("printf x | SOJU_PLATFORMS=epic,gog /bin/bash -c 'echo \"$SOJU_PLATFORMS\"'")
         self.assertEqual(x.stdout.strip(), "epic,gog")
 
+    def test_install_owned_game_does_not_block_soju_busy(self):
+        # Opening Steam/GOG/etc. to install an owned game keeps the launcher alive until quit;
+        # calling run() would leave Soju stuck busy with raw Wine logs forever.
+        accounts = (ROOT / "app/Accounts.swift").read_text()
+        body = accounts.split("func installOwnedGame", 1)[1].split("/// Xbox downloads", 1)[0]
+        self.assertNotIn('run(["game-install"', body)
+        self.assertIn('task(["game-install", game.id]', body)
+        self.assertIn("launchingGames.insert(game.id)", body)
+
 
 if __name__ == "__main__":
     unittest.main()
