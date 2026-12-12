@@ -11,7 +11,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 class D2RMacOSTests(unittest.TestCase):
     def setUp(self):
-        self.temp = tempfile.TemporaryDirectory(prefix='soju-d2r-test-')
+        self.temp = tempfile.TemporaryDirectory(prefix='soju-d2r-test-', ignore_cleanup_errors=True)
         self.addCleanup(self.temp.cleanup)
         self.root = Path(self.temp.name)
         self.scripts = self.root / 'scripts'
