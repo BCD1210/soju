@@ -178,7 +178,7 @@ extension SojuModel {
         } catch { accountMessage = error.localizedDescription }
     }
     func installOwnedGame(_ game: InstalledGame) {
-        guard !busy, !game.isInstalled else { return }
+        guard !busy, !game.isInstalled, !launchingGames.contains(game.id) else { return }
         if let major = game.platform.minimumMacOS, !game.platform.supportedHere {
             libraryIssue = game.platform.title + " games need macOS " + String(major) + " or later, and this Mac has macOS " + String(Launcher.macOSMajor)
                 + ". Update macOS in System Settings › General › Software Update, or play Epic Games, GOG, Battle.net or Xbox PC games, which work on this Mac."
@@ -186,7 +186,42 @@ extension SojuModel {
         }
         if !installed.contains(game.platform) { libraryIssue = game.platform.title + " is not installed in Soju yet. Open Stores and press Install next to " + game.platform.title + ", then come back to this game."; return }
         if game.platform == .xbox { download(game); return }
-        run(["game-install", game.id], title: "Opening " + game.platform.title + " to install " + game.title + "…")
+        // Non-Xbox installs open the store's own launcher, which stays alive until the player quits it.
+        // Using run() here would keep Soju busy with raw Wine output for as long as that launcher stays open.
+        do {
+            let (p, url) = try task(["game-install", game.id], logName: "install-" + game.id.replacingOccurrences(of: ":", with: "-"))
+            launchingGames.insert(game.id); gameLaunches[game.id] = p
+            p.terminationHandler = { [weak self] process in
+                DispatchQueue.main.async {
+                    guard let self else { return }
+                    if self.gameLaunches[game.id] === process {
+                        self.gameLaunches.removeValue(forKey: game.id)
+                        self.launchingGames.remove(game.id)
+                    }
+                    if process.terminationStatus != 0 {
+                        let text = (try? String(contentsOf: url, encoding: .utf8)) ?? ""
+                        let reason = text.split(separator: "\n").last(where: { $0.hasPrefix("soju: ") }).map { String($0.dropFirst(6)) }
+                        self.issueTitle = "Couldn't open " + game.platform.title + " to install " + game.title
+                        self.libraryIssue = reason ?? ("Open " + game.platform.title + " from Stores to install " + game.title + ".")
+                        if !self.busy {
+                            self.failed = true; self.activity = game.title + " needs attention."
+                            if let data = try? Data(contentsOf: url) { self.log = String(decoding: data.suffix(60000), as: UTF8.self) }
+                        }
+                    }
+                    self.refresh(); self.refreshLibrary()
+                }
+            }
+            try p.run()
+            failed = false
+            activity = "Opening " + game.platform.title + " to install " + game.title + "… Finish installing in " + game.platform.title + ", then refresh."
+            DispatchQueue.main.asyncAfter(deadline: .now() + 8) { [weak self, weak p] in
+                guard let self, let p, self.gameLaunches[game.id] === p else { return }
+                self.launchingGames.remove(game.id)
+            }
+        } catch {
+            launchingGames.remove(game.id); gameLaunches.removeValue(forKey: game.id)
+            libraryIssue = "Could not open " + game.platform.title + ": " + error.localizedDescription
+        }
     }
     /// Xbox downloads can take hours, so they run beside other operations, one per game.
     func download(_ game: InstalledGame) {

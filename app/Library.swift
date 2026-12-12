@@ -517,7 +517,7 @@ struct LibraryView: View {
                             if !game.isInstalled { model.installOwnedGame(game) }
                             else if issue == nil { model.play(game) } else { selected = game }
                         } label: {
-                            Label(!game.isInstalled ? (game.isPartialDownload ? "Resume" : game.platform.ownedActionTitle) : model.launchingGames.contains(game.id) ? (game.platform.runsInSoju ? "Running" : "Starting…") : issue == nil ? "Play" : "Details", systemImage: !game.isInstalled ? "arrow.down.circle" : issue == nil ? "play.fill" : "exclamationmark.circle")
+                            Label(!game.isInstalled ? (model.launchingGames.contains(game.id) ? "Opening…" : game.isPartialDownload ? "Resume" : game.platform.ownedActionTitle) : model.launchingGames.contains(game.id) ? (game.platform.runsInSoju ? "Running" : "Starting…") : issue == nil ? "Play" : "Details", systemImage: !game.isInstalled ? "arrow.down.circle" : issue == nil ? "play.fill" : "exclamationmark.circle")
                         }.buttonStyle(.borderedProminent).tint(green).controlSize(.small)
                             .disabled(model.busy || model.launchingGames.contains(game.id))
                             .accessibilityLabel((!game.isInstalled ? (game.isPartialDownload ? "Resume downloading " : game.platform.ownedActionTitle + " ") : issue == nil ? "Play " : "Check ") + game.title)
