@@ -414,6 +414,7 @@ struct SojuLogo: View {
         guard !launching.contains(launcher), !busy else { return }
         do {
             let (p, url) = try task(["launch", launcher.rawValue], logName: "desktop-" + launcher.rawValue)
+            let opening = "Opening " + launcher.title + "…"
             launching.insert(launcher); launches[launcher] = p
             p.terminationHandler = { [weak self] process in
                 DispatchQueue.main.async {
@@ -422,17 +423,28 @@ struct SojuLogo: View {
                     if process.terminationStatus != 0 && !self.busy {
                         self.failed = true; self.activity = launcher.title + " needs attention."
                         if let data = try? Data(contentsOf: url) { self.log = String(decoding: data.suffix(60000), as: UTF8.self) }
+                    } else if !self.busy && self.activity == opening {
+                        self.activity = "Ready."
                     }
                     self.refresh(); self.refreshLibrary()
                 }
             }
             try p.run()
-            activity = "Opening " + launcher.title + "…"
+            failed = false; activity = opening
+            // Launchers stay open for hours: clear the transient "Opening…" status once started.
+            DispatchQueue.main.asyncAfter(deadline: .now() + 8) { [weak self, weak p] in
+                guard let self, let p, self.launches[launcher] === p else { return }
+                if !self.busy && self.activity == opening { self.activity = "Ready." }
+            }
         } catch {
             launching.remove(launcher); launches.removeValue(forKey: launcher)
             failed = true; activity = "Could not open " + launcher.title
             log = error.localizedDescription
         }
+    }
+
+    func stopOperation() {
+        operation?.terminate()
     }
 
     /// Opens a prefilled compatibility report (game, store, Mac, macOS, engine) in the browser.
@@ -471,6 +483,7 @@ struct SojuLogo: View {
 
 final class SojuDelegate: NSObject, NSApplicationDelegate {
     var isBusy: (() -> Bool)?
+    var stopOperation: (() -> Void)?
     var downloads: (() -> Int)?
     var pauseDownloads: (() -> Void)?
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
@@ -486,9 +499,12 @@ final class SojuDelegate: NSObject, NSApplicationDelegate {
         if isBusy?() == true {
             let alert = NSAlert()
             alert.messageText = "An operation is still running"
-            alert.informativeText = "Let the current installation or update finish before quitting Soju."
-            alert.runModal()
-            return .terminateCancel
+            alert.informativeText = "Let the current installation or update finish before quitting Soju, or quit anyway to stop it."
+            alert.addButton(withTitle: "Cancel")
+            alert.addButton(withTitle: "Quit Anyway")
+            alert.buttons.last?.hasDestructiveAction = true
+            guard alert.runModal() == .alertSecondButtonReturn else { return .terminateCancel }
+            stopOperation?()
         }
         return .terminateNow
     }
@@ -502,6 +518,7 @@ final class SojuDelegate: NSObject, NSApplicationDelegate {
             LibraryView().font(.system(size: 14)).environmentObject(model).onOpenURL { model.open($0) }.onAppear {
                 TVKeeper.start()
                 delegate.isBusy = { model.busy }
+                delegate.stopOperation = { model.stopOperation() }
                 delegate.downloads = { model.downloadTasks.count }
                 delegate.pauseDownloads = { model.pauseAllDownloads() }
                 NSApp.setActivationPolicy(.regular)

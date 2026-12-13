@@ -190,6 +190,7 @@ extension SojuModel {
         // Using run() here would keep Soju busy with raw Wine output for as long as that launcher stays open.
         do {
             let (p, url) = try task(["game-install", game.id], logName: "install-" + game.id.replacingOccurrences(of: ":", with: "-"))
+            let opening = "Opening " + game.platform.title + " to install " + game.title + "… Finish installing in " + game.platform.title + ", then refresh."
             launchingGames.insert(game.id); gameLaunches[game.id] = p
             p.terminationHandler = { [weak self] process in
                 DispatchQueue.main.async {
@@ -207,13 +208,15 @@ extension SojuModel {
                             self.failed = true; self.activity = game.title + " needs attention."
                             if let data = try? Data(contentsOf: url) { self.log = String(decoding: data.suffix(60000), as: UTF8.self) }
                         }
+                    } else if !self.busy && self.activity == opening {
+                        self.activity = "Ready."
                     }
                     self.refresh(); self.refreshLibrary()
                 }
             }
             try p.run()
             failed = false
-            activity = "Opening " + game.platform.title + " to install " + game.title + "… Finish installing in " + game.platform.title + ", then refresh."
+            activity = opening
             DispatchQueue.main.asyncAfter(deadline: .now() + 8) { [weak self, weak p] in
                 guard let self, let p, self.gameLaunches[game.id] === p else { return }
                 self.launchingGames.remove(game.id)

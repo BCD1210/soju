@@ -161,6 +161,7 @@ extension SojuModel {
         }
         do {
             let (p, url) = try task(["game", game.id], logName: "game-" + game.id.replacingOccurrences(of: ":", with: "-"))
+            let opening = game.platform == .didim ? "Playing " + game.title + "…" : "Opening " + game.title + " through " + game.platform.title + "…"
             launchingGames.insert(game.id); gameLaunches[game.id] = p
             p.terminationHandler = { [weak self] process in
                 DispatchQueue.main.async {
@@ -173,6 +174,8 @@ extension SojuModel {
                         self.activity = game.title + " stopped."
                     } else if process.terminationStatus == 0 && game.platform == .didim {
                         self.activity = game.title + " closed."
+                    } else if process.terminationStatus == 0 {
+                        if !self.busy && self.activity == opening { self.activity = "Ready." }
                     } else if process.terminationStatus != 0 {
                         let text = (try? String(contentsOf: url, encoding: .utf8)) ?? ""
                         let reason = text.split(separator: "\n").last(where: { $0.hasPrefix("soju: ") }).map { String($0.dropFirst(6)) }
@@ -195,12 +198,13 @@ extension SojuModel {
             failed = false
             preferences.opened[game.id] = Date(); savePreferences()
             starAsk.launched(game.id); starAsk.save()
-            activity = game.platform == .didim ? "Playing " + game.title + "…" : "Opening " + game.title + " through " + game.platform.title + "…"
+            activity = opening
             // An Xbox game runs inside this process, so it counts as running until it exits.
             // Other clients may stay alive for hours: there it is only a launch request.
             if !game.platform.runsInSoju { DispatchQueue.main.asyncAfter(deadline: .now() + 8) { [weak self, weak p] in
                 guard let self, let p, self.gameLaunches[game.id] === p else { return }
                 self.launchingGames.remove(game.id)
+                if !self.busy && self.activity == opening { self.activity = "Ready." }
             } }
         } catch {
             launchingGames.remove(game.id); gameLaunches.removeValue(forKey: game.id)
