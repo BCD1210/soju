@@ -345,6 +345,17 @@ sys.exit(7 if os.environ.get('FAIL_BUILD') == '1' else 0)
         self.assertIn('task(["game-install", game.id]', body)
         self.assertIn("launchingGames.insert(game.id)", body)
 
+    def test_launcher_opening_status_clears_and_quit_is_not_trapped(self):
+        # Opening a store launcher must not leave the status bar stuck on "Opening Steam…" forever,
+        # and quitting while an operation is busy must offer "Quit Anyway" instead of trapping the user.
+        soju = (ROOT / "app/Soju.swift").read_text()
+        launch_body = soju.split("func launch(_ launcher: Launcher)", 1)[1].split("func stopOperation", 1)[0]
+        self.assertIn('self.activity = "Ready."', launch_body)
+        self.assertIn("DispatchQueue.main.asyncAfter(deadline: .now() + 8)", launch_body)
+        term_body = soju.split("func applicationShouldTerminate", 1)[1].split("@main struct SojuApp", 1)[0]
+        self.assertIn('addButton(withTitle: "Quit Anyway")', term_body)
+        self.assertIn("stopOperation?()", term_body)
+
 
 if __name__ == "__main__":
     unittest.main()
