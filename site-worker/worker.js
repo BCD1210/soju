@@ -21,6 +21,7 @@ import { stats } from "./stats.js";
 import { feed } from "./feed.js";
 const HOME = "didimlabs.com";
 const POLAR = "https://api.polar.sh/v1";
+const POLAR_VERSION = "2026-10";
 const ORG = "e7dd3a2e-a0ac-4b52-ad53-b7c7d7064420";
 // Game ID (soju-game.json) -> the Polar benefits that grant it.
 const GAMES = {
@@ -45,7 +46,7 @@ async function download(request, env) {
   if (!/^[A-Za-z0-9-]{8,100}$/.test(key)) return json({ error: "That license key does not look right." }, 400);
 
   const check = await fetch(POLAR + "/customer-portal/license-keys/validate", {
-    method: "POST", headers: { "content-type": "application/json" },
+    method: "POST", headers: { "content-type": "application/json", "polar-version": POLAR_VERSION },
     body: JSON.stringify({ key, organization_id: ORG }),
   });
   if (check.status === 404 || check.status === 422) return json({ error: "This license key was not found." }, 403);
@@ -55,13 +56,13 @@ async function download(request, env) {
   if (license.benefit_id !== game.license) return json({ error: "This key is for a different game." }, 403);
 
   const session = await fetch(POLAR + "/customer-sessions/", {
-    method: "POST", headers: { "content-type": "application/json", authorization: "Bearer " + env.POLAR_TOKEN },
+    method: "POST", headers: { "content-type": "application/json", authorization: "Bearer " + env.POLAR_TOKEN, "polar-version": POLAR_VERSION },
     body: JSON.stringify({ customer_id: license.customer_id }),
   });
   if (!session.ok) return json({ error: "The store could not prepare the download. Try again shortly." }, 502);
   const { token } = await session.json();
   const list = await fetch(POLAR + "/customer-portal/downloadables/?limit=100&benefit_id=" + game.download, {
-    headers: { authorization: "Bearer " + token },
+    headers: { authorization: "Bearer " + token, "polar-version": POLAR_VERSION },
   });
   if (!list.ok) return json({ error: "The store could not list the download. Try again shortly." }, 502);
   const files = ((await list.json()).items || []).filter((item) => item.benefit_id === game.download && item.file);
@@ -76,7 +77,7 @@ async function download(request, env) {
 }
 
 const polar = (env, path, init = {}) => fetch(POLAR + path, {
-  ...init, headers: { "content-type": "application/json", authorization: "Bearer " + env.POLAR_TOKEN, ...(init.headers || {}) },
+  ...init, headers: { "content-type": "application/json", authorization: "Bearer " + env.POLAR_TOKEN, "polar-version": POLAR_VERSION, ...(init.headers || {}) },
 });
 let checkoutMinute = 0, checkoutsThisMinute = 0;
 
