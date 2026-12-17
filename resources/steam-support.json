@@ -1,12 +1,12 @@
 {
-  "version": "steam-support-v9",
+  "version": "steam-support-v10",
   "wine_version": "wine-11.0",
   "minimum_macos": "26.0",
-  "url": "https://github.com/BCD1210/soju/releases/download/steam-support-v9/soju-steam-support-v9.tar.gz",
-  "sha256": "d59af42c9d5cd4fc47cb34469880ab580340d43c01a2450b9166b2d05bc68483",
-  "source_url": "https://github.com/BCD1210/soju/releases/download/steam-support-v9/soju-steam-support-v9-sources.tar.gz",
+  "url": "https://github.com/BCD1210/soju/releases/download/steam-support-v10/soju-steam-support-v10.tar.gz",
+  "sha256": "a01f46eb485f4708028cdbb1f0d320863d5d83b10818c6afc7c2b2ba8882facc",
+  "source_url": "https://github.com/BCD1210/soju/releases/download/steam-support-v10/soju-steam-support-v10-sources.tar.gz",
   "files": {
-    "SOURCES.txt": "d8dbb48cf231e3900bb337d1d728ffcdb53cd9f9d7355879b5ce5380328eb092",
+    "SOURCES.txt": "6119d5f0cb0ea9ad12a222c6a8b2ef660c7c629d806e06ac404882e694615d70",
     "dxmt-x64/d3d10core.dll": "53bc695d1408abd9067cf219a70e11c2f00d0c9c4c1065516de0fcfc81b95186",
     "dxmt-x64/d3d11.dll": "5c3056229d1cbcca67fdad1f89755f45e77c3adfd216905b265589ffba1400ce",
     "dxmt-x64/dxgi.dll": "ec286d4323c2ac18fc405067526c93b07a9f5f1cef719ab15829e48b8bed79b9",
@@ -23,6 +23,7 @@
     "opengl32-i386.dll": "6afb745c0fef63b06f13995584b6afde8128ab45cc02c17369c5d312eb11d38e",
     "opengl32-unix.so": "3de7b7fc50b7c40fe71f6e61a04a9b552a2c25e97ec7b015f7b84cae6acd9f39",
     "steamwebhelper-wrapper.exe": "9302da71a4eed969dd4d679ba133c7735dafd08abcd491acddd6015dee579898",
+    "wineboot-x64.exe": "56d4d5d84aafd13fb96fd1ffd39358b3014fba5747e2b267b8d1956024031b3c",
     "winecoreaudio-patched.so": "bd1b3f9bbf4559e117718b99a09e99baa2c0e4a01937291210e71fbfe21b3837",
     "winemac-patched.so": "587e9f036d36763b85ce91c90e015b1b1aecbb44f426a9d9563af4deac2a1fb3",
     "wow64cpu-x64.dll": "edcd82ac342ed711b300d213ab9054d1bd437abfe43e1bf58ca75a7de63e5629"

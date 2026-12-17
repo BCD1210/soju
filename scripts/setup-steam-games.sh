@@ -113,6 +113,12 @@ if [ -f "$SUP/wow64cpu-x64.dll" ]; then
   [ -f "$WLIB/x86_64-windows/wow64cpu.dll.vanilla" ] || cp -f "$WLIB/x86_64-windows/wow64cpu.dll" "$WLIB/x86_64-windows/wow64cpu.dll.vanilla"
   cp -f "$SUP/wow64cpu-x64.dll" "$WLIB/x86_64-windows/wow64cpu.dll"
 fi
+# Wine 11.0 wineboot NULL ai_canonname fix (#285).
+if [ -f "$SUP/wineboot-x64.exe" ]; then
+  [ -f "$WLIB/x86_64-windows/wineboot.exe.vanilla" ] || cp -f "$WLIB/x86_64-windows/wineboot.exe" "$WLIB/x86_64-windows/wineboot.exe.vanilla"
+  rm -f "$WLIB/x86_64-windows/wineboot.exe"
+  cp "$SUP/wineboot-x64.exe" "$WLIB/x86_64-windows/wineboot.exe"
+fi
 # 32-bit OpenGL games (#153): opengl32 that sends immediate-mode calls to the Unix side in batches.
 # The i386 dll and the Unix library go together. They replace files by a new inode (rm, then cp):
 # Rosetta refused a library rewritten in place ("Attachment of code signature supplement failed").
