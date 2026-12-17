@@ -308,6 +308,23 @@ class SupportManifestTests(unittest.TestCase):
         self.assertIn("reg query", defaults)   # a value the player set is kept
         self.assertIn("GL_ARB_multitexture", defaults)
         self.assertIn("gl-app-defaults.sh", (ROOT/"scripts/play.sh").read_text())
+
+    def test_wineboot_null_canonname_fix_is_built_and_installed(self):
+        # #285: Wine 11.0 wineboot crashed with 0xc0000417 when getaddrinfo() returned NULL ai_canonname,
+        # leaving drive_c/windows/system32 empty during Steam prefix initialization.
+        patch = (ROOT/"patches/wineboot-null-canonname.patch").read_text()
+        self.assertIn("res->ai_canonname && strcasecmp", patch)
+        build = (ROOT/"scripts/build-steam-support.sh").read_text()
+        self.assertIn('apply_once wine "$ROOT/patches/wineboot-null-canonname.patch"', build)
+        self.assertIn("programs/wineboot/x86_64-windows/wineboot.exe", build)
+        self.assertIn("output/wineboot-x64.exe", build)
+        create = (ROOT/"scripts/create-steam-bottle.sh").read_text()
+        self.assertIn('cp "$SUP/wineboot-x64.exe" "$STEAM_WINE_ROOT/lib/wine/x86_64-windows/wineboot.exe"', create)
+        self.assertLess(create.index("wineboot-x64.exe"), create.index("wineboot -u"))
+        self.assertIn('system32/kernel32.dll', create)
+        setup = (ROOT/"scripts/setup-steam-games.sh").read_text()
+        self.assertIn('cp "$SUP/wineboot-x64.exe" "$WLIB/x86_64-windows/wineboot.exe"', setup)
+        self.assertIn("wineboot-x64.exe", json.loads((ROOT/"resources/steam-support.json").read_text())["files"])
         files = json.loads((ROOT/"resources/steam-support.json").read_text())["files"]
         self.assertIn("opengl32-i386.dll", files)
         self.assertIn("opengl32-unix.so", files)
