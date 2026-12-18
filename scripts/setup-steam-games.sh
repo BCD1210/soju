@@ -38,6 +38,7 @@ fi
 BASE="${SOJU_BASE:-$HOME/.battlenet-macos}"
 export WINEPREFIX="${WINEPREFIX:-$BASE/steam-bottle}"
 source "$ROOT/scripts/steam-runtime.sh"
+soju_steam_progress "Updating components…"
 SUP="$BASE/steam-support/prebuilt"
 HAS_WIN32U=$(python3 - "$ROOT/resources/steam-support.json" <<'PYVERSION'
 import json, platform, sys
@@ -48,10 +49,13 @@ if version(platform.mac_ver()[0]) < version(m['minimum_macos']):
 print(int('win32u-patched.so' in m['files']))
 PYVERSION
 )
+[ ! -s "${SOJU_STEAM_PROGRESS:-}" ] || exit 0
 python3 "$ROOT/scripts/fetch-steam-support.py"
 # Voice lines in Windows Media Audio need GStreamer (#94); a failed download only costs those voices.
 python3 "$ROOT/scripts/fetch-gstreamer.py" >/dev/null || echo "GStreamer could not be downloaded; Steam games with WMA voices stay silent until soju update retries"
 B="$WINEPREFIX/drive_c/windows"
+[ ! -s "${SOJU_STEAM_PROGRESS:-}" ] || exit 0
+soju_steam_progress "1/5 Preparing files…"
 [ -d "$B/system32" ] || { echo "Install Steam first: soju steam-install"; exit 1; }
 unset DYLD_FALLBACK_LIBRARY_PATH WINEDLLOVERRIDES WINEMSYNC ROSETTA_ADVERTISE_AVX
 unset CX_ACTIVE_GRAPHICS_BACKEND CX_GRAPHICS_BACKEND CX_APPLEGPTK_LIBD3DSHARED_PATH WINE_SIMULATE_WRITECOPY
@@ -83,15 +87,20 @@ rollback(){
     done
     if [ -f "$BACKUP/renderer-version" ]; then cp "$BACKUP/renderer-version" "$WINEPREFIX/.soju-steam-games"
     else rm -f "$WINEPREFIX/.soju-steam-games"; fi
+    soju_steam_progress "Using the previous components…"
     echo "Setup failed; the previous prefix configuration was restored."
   fi
   rm -rf "$NEW"
 }
 trap rollback EXIT
+soju_steam_progress "2/5 Checking files…"
 printf 'Preparing the Soju Steam runtime (existing Wine app is preserved)\n'
 ditto "$SOURCE" "$NEW"
 WAPP="$NEW"
 WLIB="$WAPP/lib/wine"
+# Past this point finish the update or roll it back, even if the user cancels.
+[ ! -s "${SOJU_STEAM_PROGRESS:-}" ] || exit 0
+soju_steam_progress "3/5 Installing components…"
 WINE="$WAPP/bin/wine"
 
 echo "==> 1/5 Backing up vanilla dlls (first run only)"
@@ -173,6 +182,7 @@ if m in d: open(p,'wb').write(d.replace(m, b'Xine builtin DLL', 1))
 EOF
 done
 
+soju_steam_progress "4/5 Applying settings…"
 echo "==> 4/5 Registry: global=builtin (DXMT), Steam processes per-app=native (vanilla)"
 for DLL in d3d11 d3d10core dxgi winemetal; do
   "$WINE" reg add "HKCU\\Software\\Wine\\DllOverrides" /v "$DLL" /t REG_SZ /d builtin /f >/dev/null 2>&1
@@ -209,5 +219,6 @@ if ! mv "$NEW" "$TARGET"; then
   exit 1
 fi
 BACKUP_READY=0
+soju_steam_progress "5/5 Update complete"
 echo "Done. Launch with scripts/play.sh steam, to pin windowed mode, use the"
 echo "in-game setting or the Steam launch option '-screen-fullscreen 0' (Unity titles)."

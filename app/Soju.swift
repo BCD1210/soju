@@ -420,7 +420,10 @@ struct SojuLogo: View {
                 DispatchQueue.main.async {
                     guard let self else { return }
                     self.launching.remove(launcher); self.launches.removeValue(forKey: launcher)
-                    if process.terminationStatus != 0 && !self.busy {
+                    // Closing the startup window can reach Steam after play.sh has exec'd Wine.
+                    let cancelled = launcher == .steam && process.terminationReason == .uncaughtSignal
+                        && process.terminationStatus == SIGTERM
+                    if process.terminationStatus != 0 && !cancelled && !self.busy {
                         self.failed = true; self.activity = launcher.title + " needs attention."
                         if let data = try? Data(contentsOf: url) { self.log = String(decoding: data.suffix(60000), as: UTF8.self) }
                     } else if !self.busy && self.activity == opening {

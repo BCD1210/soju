@@ -14,6 +14,9 @@ swiftc -swift-version 5 -parse-as-library -O -target arm64-apple-macosx14.0 \
 for dir in scripts tools patches third_party resources; do
   ditto "$ROOT/$dir" "$APP/Contents/Resources/soju/$dir"
 done
+swiftc -swift-version 5 -O -target arm64-apple-macosx14.0 \
+  "$ROOT/app/DownloadMeter.swift" "$ROOT/tools/SteamWindow.swift" "$ROOT/tools/SteamStartup.swift" \
+  -o "$APP/Contents/Resources/soju/tools/steam-startup"
 for file in install.sh VERSION LICENSE NOTICE; do
   cp "$ROOT/$file" "$APP/Contents/Resources/soju/"
 done

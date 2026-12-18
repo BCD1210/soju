@@ -44,6 +44,30 @@ def unpack(archive, dest, manifest):
     if seen != set(manifest["files"]) or not verified(dest, manifest):
         raise ValueError("Incomplete or corrupt Steam components")
 
+def download(url, archive):
+    args = ["/usr/bin/curl", "--fail", "--location", "--proto", "=https",
+            "--retry", "3", "--connect-timeout", "20", "--max-time", "900",
+            url, "--output", str(archive)]
+    request = os.environ.get("SOJU_STEAM_PROGRESS")
+    if not request:
+        subprocess.run(args, check=True)
+        return
+    # Universal newlines turn curl's carriage returns into individual readings.
+    # A closed pipe alone is not a cancellation request.
+    with subprocess.Popen(args, stderr=subprocess.PIPE, text=True, errors="replace") as curl:
+        for line in curl.stderr:
+            if os.path.getsize(request):
+                curl.terminate()
+                raise SystemExit("Steam launch cancelled.")
+            sys.stderr.write(line)
+            if line.lstrip()[:1].isdigit():
+                try:
+                    os.write(9, ("download " + line).encode())
+                except OSError:
+                    pass
+        if curl.wait():
+            raise subprocess.CalledProcessError(curl.returncode, args)
+
 def fetch(base, manifest):
     support = base / "steam-support"
     target = support / "prebuilt"
@@ -55,9 +79,7 @@ def fetch(base, manifest):
         work = Path(work); archive = work / "support.tar.gz"; stage = work / "payload"
         stage.mkdir()
         print("Downloading Steam components: " + manifest["version"], flush=True)
-        subprocess.run(["/usr/bin/curl", "--fail", "--location", "--proto", "=https",
-                        "--retry", "3", "--connect-timeout", "20", "--max-time", "900",
-                        manifest["url"], "--output", str(archive)], check=True)
+        download(manifest["url"], archive)
         if digest(archive) != manifest["sha256"]:
             raise ValueError("Download checksum mismatch; existing files unchanged")
         unpack(archive, stage, manifest)
