@@ -276,6 +276,26 @@ class SupportManifestTests(unittest.TestCase):
         self.assertIn("winecoreaudio-patched.so", files)
         self.assertIn("mmdevapi-x64.dll", files)
 
+    def test_mouse_in_pointer_backport_is_built_and_installed(self):
+        build = (ROOT/"scripts/build-steam-support.sh").read_text()
+        self.assertIn('apply_once wine "$ROOT/patches/steam-mouse-in-pointer.patch"', build)
+        self.assertIn("WM_POINTERDOWN", (ROOT/"patches/steam-mouse-in-pointer.patch").read_text())
+        self.assertIn("dlls/win32u/win32u.so output/win32u-patched.so", build)
+        setup = (ROOT/"scripts/setup-steam-games.sh").read_text()
+        self.assertIn("'win32u-patched.so' in m['files']", setup)
+        start = setup.index('\nWIN32U=')
+        install = setup[start:setup.index("\nfi", start) + 3]
+        with tempfile.TemporaryDirectory() as tmp:
+            dll = Path(tmp)/"x86_64-unix/win32u.so"
+            dll.parent.mkdir()
+            dll.write_text("stock")
+            (Path(tmp)/"win32u-patched.so").write_text("patched")
+            # An unlisted file must be ignored. A repair must keep the original for downgrades.
+            for enabled, expected in [("0", "stock"), ("1", "patched"), ("1", "patched"), ("0", "stock")]:
+                subprocess.run(["/bin/bash", "-eu", "-c", install], check=True,
+                    env={**os.environ, "SUP": tmp, "WLIB": tmp, "HAS_WIN32U": enabled})
+                self.assertEqual(dll.read_text(), expected)
+
     def test_goldsrc_32bit_fixes_are_built_and_installed(self):
         # #153: Counter-Strike 1.6 crashed reading 0x4ecd in wow64 32-bit code and stayed black in fullscreen.
         script = (ROOT/"scripts/build-steam-support.sh").read_text()
