@@ -12,6 +12,13 @@ fi
 STEAM_SUPPORT="$SOJU_STEAM_BASE/steam-support"
 if [ -d "$STEAM_SUPPORT/prebuilt" ]; then STEAM_SUPPORT="$STEAM_SUPPORT/prebuilt"; fi
 
+# Only desktop Steam launches open fd 9. A user can dismiss the window at
+# any point, so isolate a broken pipe from play.sh and the updater.
+soju_steam_progress() {
+  [ "${SOJU_STEAM_PROGRESS:-0}" = 1 ] || return 0
+  (printf '%s\n' "$1" >&9) 2>/dev/null || true
+}
+
 # Installation paths call this even when the Steam client already exists.
 # Selection alone remains read-only for play/doctor/uninstall.
 soju_steam_runtime_ready() {

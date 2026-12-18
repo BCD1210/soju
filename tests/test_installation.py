@@ -4,6 +4,7 @@ import io
 import json
 import os
 from pathlib import Path
+import shlex
 import subprocess
 import tarfile
 import tempfile
@@ -107,6 +108,21 @@ class ArtifactTests(unittest.TestCase):
                 with self.assertRaises(ValueError): fetcher.fetch(base,m)
             self.assertEqual((target/"keep.txt").read_text(),"old installation")
             self.assertEqual(list((base/"steam-support").iterdir()),[target])
+
+    def test_startup_meter_keeps_curl_errors_and_survives_dismissal(self):
+        meter = " 42  512M  42  215M  0  0  12.3M  0  0:00:41  0:00:17  0:00:24  12.5M"
+        popen = subprocess.Popen
+        def curl(args, **options):
+            return popen(["/bin/bash", "-c", 'printf "header\\r%s\\rcurl: failed\\n" "$1" >&2; exit 22',
+                          "_", meter], **options)
+        with patch.dict(os.environ, SOJU_STEAM_PROGRESS="1"), patch.object(subprocess, "Popen", curl), \
+             patch.object(fetcher.sys, "stderr", io.StringIO()) as log, \
+             patch.object(os, "write", side_effect=BrokenPipeError) as write:
+            with self.assertRaises(subprocess.CalledProcessError) as error:
+                fetcher.download("unused", "unused")
+            self.assertEqual(error.exception.returncode, 22)
+            write.assert_called_once_with(9, ("download " + meter + "\n").encode())
+            self.assertIn("curl: failed", log.getvalue())
 
     def test_valid_cache_is_offline_and_detects_tampering(self):
         with tempfile.TemporaryDirectory() as t:
@@ -239,6 +255,61 @@ esac
         for needle in ('"phoenix-agent/1.0"', '"/agent"', '"/install"', '"/install/battle.net"',
                        '"finalized":true', 'WinHttp.WinHttpRequest.5.1'):
             self.assertIn(needle, js)
+
+class SteamStartupTests(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.base = base = Path(tmp.name)
+        scripts = base / "scripts"
+        scripts.mkdir()
+        for name in ("desktop-action.sh", "play.sh", "d2r-macos.sh",
+                     "steam-gptk.sh", "bottle-leftovers.sh"):
+            (scripts / name).symlink_to(ROOT / "scripts" / name)
+        self.stub("scripts/steam-runtime.sh", f'source {shlex.quote(str(ROOT / "scripts/steam-runtime.sh"))}')
+        self.stub("scripts/gl-app-defaults.sh", "exit 0")
+        self.env = dict(SOJU_BASE=tmp.name, HOME=tmp.name, SOJU_STEAM_WINE=str(base / "wine"),
+                        PATH=f"{base}:/usr/bin:/bin")
+        steam = base / "steam-bottle/drive_c/Program Files (x86)/Steam/steam.exe"
+        steam.parent.mkdir(parents=True)
+        steam.touch()
+        self.stub("pgrep", "exit 1")
+        self.stub("python3", 'if [ "$1" = -c ]; then echo new; fi')
+        self.stub("wine/bin/wine", 'echo "ran $*"')
+        self.stub("tools/steam-startup", 'echo "window $WINEPREFIX" >&8; cat >&8')
+
+    def stub(self, name, script):
+        path = self.base / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text("#!/bin/bash\n" + script + "\n")
+        path.chmod(0o755)
+
+    def launch(self, *args, script="desktop-action.sh"):
+        # fd 8 keeps the captured output open until the window has read the last message.
+        result = subprocess.run(["/bin/bash", "-c", 'exec 8>&1; exec /bin/bash "$@"', "_",
+                                 self.base / "scripts" / script, *args], env=self.env,
+                                capture_output=True, text=True, timeout=10)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        return result.stdout
+
+    def test_progress_only_for_desktop_client_launches(self):
+        result = self.launch("launch", "steam")
+        self.assertIn(f"window {self.base}/steam-bottle", result)
+        self.assertIn("Loading interface…", result)
+        self.assertNotIn("window ", self.launch("steam", script="play.sh"))
+        self.env["SOJU_STEAM_STARTUP"] = str(self.base / "tools/steam-startup")
+        self.assertNotIn("window ", self.launch("steam", "steam://rungameid/70", script="play.sh"))
+
+    def test_closing_progress_does_not_cancel_an_update_or_steam(self):
+        (self.base / "wine/.soju-runtime").write_text("old")
+        self.stub("scripts/setup-steam-games.sh", 'source "$SOJU_BASE/scripts/steam-runtime.sh"\n'
+                  'soju_steam_progress "4/5 Applying settings…"\necho updated')
+        self.assertIn("4/5 Applying settings…", self.launch("launch", "steam"))
+        self.stub("tools/steam-startup", "exit 1")
+        result = self.launch("launch", "steam")
+        self.assertIn("updated", result)
+        self.assertIn("-cef-single-process", result)
+
 
 class SupportManifestTests(unittest.TestCase):
     def test_published_manifest_names_one_release(self):

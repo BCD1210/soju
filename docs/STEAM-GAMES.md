@@ -205,6 +205,14 @@ Artifacts land in `~/.battlenet-macos/steam-support/` and
 
 ## Runbook
 
+Opening Steam from Soju or a newly created **Steam (Windows)** shortcut shows
+a small startup window while the client is closed. After a Soju update, Wine
+components may need to be replaced before Steam can start. The bar shows
+the download percentage, then the five setup steps. Once Steam takes over,
+it shows activity until the client appears. Dismissing the window leaves
+the launch running. Reopening Steam, starting a game and running the commands
+below skip the window.
+
 ```bash
 scripts/create-steam-bottle.sh    # private Wine 11 + wrapper + Steam
 scripts/setup-steam-games.sh      # verified download + private DXMT/winemac runtime

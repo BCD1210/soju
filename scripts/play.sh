@@ -59,6 +59,20 @@ fi
 # that otherwise holds them at start (scripts/ue_driver_warning.py).
 case "$MODE" in *-kill|kill|controllers) ;; *) python3 "$(dirname "${BASH_SOURCE[0]}")/ue_driver_warning.py" "$WINEPREFIX" >/dev/null 2>&1 || true ;; esac
 
+steam_loading_interface() {
+  if [ "${SOJU_STEAM_PROGRESS:-0}" = 1 ]; then
+    soju_steam_progress "Loading interface…"
+    exec 9>&-
+    unset SOJU_STEAM_PROGRESS
+  fi
+}
+# Only GUI opens request progress. Keep the pipe separate from Wine output.
+if [[ "$MODE" == steam && $# == 1 && -x "${SOJU_STEAM_STARTUP:-}" ]]; then
+  exec 9> >(exec "$SOJU_STEAM_STARTUP" "$$" >/dev/null 2>&1)
+  export SOJU_STEAM_PROGRESS=1
+fi
+unset SOJU_STEAM_STARTUP
+
 # The EA app, Rockstar Games Launcher and Ubisoft Connect run on the launcher
 # engine: the CX engine plus a Mac driver and DXMT that let their browser UIs
 # present across processes (scripts/launcher-engine.sh). The others keep $ENGINE.
@@ -404,6 +418,7 @@ case "$MODE" in
       # Steam with Apple GPTK: the CX engine plus the cross-process winemac
       # (scripts/steam-gptk-engine.sh). Same wrapper and flags as below; games
       # get D3DMetal like Battle.net games, and no Wine 11 steps apply.
+      soju_steam_progress "Preparing Apple GPTK…"
       ENGINE=$(bash "$(dirname "${BASH_SOURCE[0]}")/steam-gptk-engine.sh") || exit 1
       # Rockstar games sold on Steam start the Rockstar Games Launcher in this bottle first. With Apple's D3D11
       # it stops at "The Rockstar Games Launcher failed to initialize!" and Steam then says "Unable to launch
@@ -463,6 +478,7 @@ case "$MODE" in
         { [ -x "$REAPER" ] && ( "$REAPER" "$WINEPREFIX" "$ENGINE/bin/wineserver" steam >/dev/null 2>&1 & ); }
       STEAM_CMD=("C:\\Program Files (x86)\\Steam\\steam.exe" -no-cef-sandbox -cef-single-process)
       [ -f "$WINEPREFIX/drive_c/Program Files (x86)/Steam/steamui.dll" ] && STEAM_CMD+=(-noverifyfiles)
+      steam_loading_interface
       if [ "$STEAM_COLD" = 1 ]; then
         ( "$ENGINE/bin/wine" "${STEAM_CMD[@]}" "${@:2}" & )
         exec "${STEAM_WATCH[@]}"
@@ -589,6 +605,7 @@ case "$MODE" in
       WINE_NO_DOCK_ICON="steam.exe;steamservice.exe" 
       WINE_DOCK_REOPEN_CMD="'$WINESTABLE' 'C:\\Program Files (x86)\\Steam\\steam.exe' steam://open/main" 
       "$WINESTABLE" "${STEAM_CMD[@]}")
+    steam_loading_interface
     if [ "$STEAM_COLD" = 1 ]; then
       ( "${STEAM_RUN[@]}" & )
       exec "${STEAM_WATCH[@]}"

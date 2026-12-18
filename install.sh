@@ -319,6 +319,17 @@ make_app(){   # name, play.sh mode, bundle id
   {
     printf '#!/bin/bash\n'
     printf 'export ENGINE=%q\nexport SOJU_BASE=%q\n' "$ENGINE" "$BASE"
+    if [ "$2" = steam ]; then
+      local startup="$SOJU_DIR/tools/steam-startup"
+      # The release ships the signed helper. Source and Homebrew installs
+      # build it once, never while the user is waiting for Steam to open.
+      if [ ! -x "$startup" ]; then
+        startup="$APP/Contents/MacOS/steam-startup"
+        swiftc -O "$SOJU_DIR/app/DownloadMeter.swift" "$SOJU_DIR/tools/SteamWindow.swift" \
+          "$SOJU_DIR/tools/SteamStartup.swift" -o "$startup" || true
+      fi
+      printf 'export SOJU_STEAM_STARTUP=%q\n' "$startup"
+    fi
     printf 'exec /bin/bash %q %q\n' "$SOJU_DIR/scripts/play.sh" "$2"
   } > "$APP/Contents/MacOS/launcher"
   chmod +x "$APP/Contents/MacOS/launcher"
