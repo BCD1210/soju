@@ -472,6 +472,9 @@ struct AccountsView: View {
         let installed = model.installed.contains(launcher)
         let connected = summary(launcher) != nil
         let importable = Self.imported.contains(launcher)
+        let running = model.launching.contains(launcher)
+        // A second Open brings the existing Steam window forward.
+        let openDisabled = model.busy || (running && launcher != .steam)
         let gogBlocked = users.count > 1 && userID.isEmpty
         return row(symbol: launcher.symbol, title: launcher.title, badge: launcher == .xbox ? "Experimental" : nil,
                    ok: installed, status: status(launcher), note: note(launcher), help: launcher.detail) {
@@ -487,14 +490,14 @@ struct AccountsView: View {
                     .buttonStyle(.borderedProminent).disabled(model.accountBusy || (launcher == .gog && gogBlocked))
                     .accessibilityLabel("Sign in to " + launcher.title)
             } else if launcher.opensAWindow {
-                Button(model.launching.contains(launcher) ? "Running" : "Open") { model.launch(launcher) }
-                    .disabled(model.busy || model.launching.contains(launcher)).accessibilityLabel("Open " + launcher.title)
+                Button(running ? "Running" : "Open") { model.launch(launcher) }
+                    .disabled(openDisabled).accessibilityLabel("Open " + launcher.title)
             } else {
                 Button("Sync") { signIn(launcher) }.disabled(model.accountBusy).accessibilityLabel("Sync " + launcher.title)
             }
             more {
                 if installed && launcher.opensAWindow && importable && !connected {
-                    Button("Open " + launcher.title) { model.launch(launcher) }.disabled(model.busy || model.launching.contains(launcher))
+                    Button("Open " + launcher.title) { model.launch(launcher) }.disabled(openDisabled)
                 }
                 if importable && (connected ? launcher.opensAWindow : !installed) {
                     Button(connected ? "Sync owned games" : launcher == .gog ? "Import owned games" : "Sign in to see owned games") { signIn(launcher) }
