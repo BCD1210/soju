@@ -40,15 +40,18 @@ export WINEPREFIX="${WINEPREFIX:-$BASE/steam-bottle}"
 source "$ROOT/scripts/steam-runtime.sh"
 soju_steam_progress "Updating components…"
 SUP="$BASE/steam-support/prebuilt"
-HAS_WIN32U=$(python3 - "$ROOT/resources/steam-support.json" <<'PYVERSION'
+COMPONENTS=$(python3 - "$ROOT/resources/steam-support.json" "$ROOT/resources/steam-wine.json" <<'PYVERSION'
 import json, platform, sys
 m=json.load(open(sys.argv[1]))
 version=lambda s: tuple(map(int,s.split('.')))
 if version(platform.mac_ver()[0]) < version(m['minimum_macos']):
     sys.exit('This Steam component build requires macOS '+m['minimum_macos']+' or later.')
-print(int('win32u-patched.so' in m['files']))
+wine=json.load(open(sys.argv[2]))
+server='wineserver' in m['files'] and wine['wine_version'] == m['wine_version']
+print(int('win32u-patched.so' in m['files']), wine['sha256'] if server else '-')
 PYVERSION
 )
+read -r HAS_WIN32U SERVER_WINE_SHA <<< "$COMPONENTS"
 [ ! -s "${SOJU_STEAM_PROGRESS:-}" ] || exit 0
 python3 "$ROOT/scripts/fetch-steam-support.py"
 # GStreamer installs into its own directory. Prepare it alongside Wine, but wait
@@ -156,6 +159,18 @@ if [ -f "$SUP/wow64cpu-x64.dll" ]; then
   [ -f "$WLIB/x86_64-windows/wow64cpu.dll.vanilla" ] || cp -f "$WLIB/x86_64-windows/wow64cpu.dll" "$WLIB/x86_64-windows/wow64cpu.dll.vanilla"
   cp -f "$SUP/wow64cpu-x64.dll" "$WLIB/x86_64-windows/wow64cpu.dll"
 fi
+# Wine's private server protocol must match the client. Leave legacy and custom
+# installations alone, and restore the original when reverting to older support.
+SERVER="$WAPP/bin/wineserver"
+if [ -z "${SOJU_STEAM_WINE:-}" ] && [ "$SERVER_WINE_SHA" != - ] &&
+   [ "$(cat "$WAPP/.soju-wine" 2>/dev/null || true)" = "$SERVER_WINE_SHA" ]; then
+  [ -f "$SERVER.vanilla" ] || cp -p "$SERVER" "$SERVER.vanilla"
+  /usr/bin/install -C -m 755 "$SUP/wineserver" "$SERVER"
+  "$SERVER" --version >/dev/null 2>&1
+elif [ "$SOURCE" = "$TARGET" ] && [ -f "$SERVER.vanilla" ]; then
+  mv -f "$SERVER.vanilla" "$SERVER"
+fi
+
 # Wine 11.0 wineboot NULL ai_canonname fix (#285).
 if [ -f "$SUP/wineboot-x64.exe" ]; then
   [ -f "$WLIB/x86_64-windows/wineboot.exe.vanilla" ] || cp -f "$WLIB/x86_64-windows/wineboot.exe" "$WLIB/x86_64-windows/wineboot.exe.vanilla"
