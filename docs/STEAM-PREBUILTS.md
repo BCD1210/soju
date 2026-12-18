@@ -49,9 +49,13 @@ rejected before installation.
 On Apple Silicon with Xcode's Metal toolchain and Homebrew build tools:
 
 ```bash
-brew install cmake ninja bison flex gettext mingw-w64 python
+brew install cmake ninja bison flex freetype gettext mingw-w64 python
 SOJU_STEAM_BUILD="$PWD/steam-build" bash scripts/build-steam-support.sh
 ```
+
+The build also stages `win32u-patched.so` with Wine's mouse-to-pointer support
+(`patches/steam-mouse-in-pointer.patch`, LGPL-2.1-or-later). It uses the runtime's
+FreeType and MoltenVK. Setup installs it only when the support manifest lists it.
 
 The script pins Meson 1.10.2, builds x86_64 LLVM with zstd disabled, applies the
 published patches, and stages binaries without touching installed Wine or games.

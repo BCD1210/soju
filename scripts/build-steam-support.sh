@@ -48,6 +48,7 @@ apply_once wine "$ROOT/patches/winemac-unsafe-display-modes.patch"
 apply_once wine "$ROOT/patches/opengl32-wow64-batch.patch"
 # Prefix init crash when getaddrinfo() returns a NULL ai_canonname (Wine 11.1 fix, #285).
 apply_once wine "$ROOT/patches/wineboot-null-canonname.patch"
+apply_once wine "$ROOT/patches/steam-mouse-in-pointer.patch"
 apply_once dxmt "$ROOT/patches/steam-dxmt-build.patch"
 apply_once dxmt "$ROOT/patches/dxmt-max-tess-factor.patch"
 apply_once dxmt "$ROOT/patches/dxmt-nonfatal-pure-virtual.patch"
@@ -92,6 +93,16 @@ cd ../build-wow64
 [ -f Makefile ] || arch -x86_64 ../configure --enable-archs=i386,x86_64 --disable-tests --without-freetype \
   CFLAGS='-fvisibility=default -O2 -Wno-error -mmacosx-version-min=14.0'
 arch -x86_64 make -j"$JOBS" dlls/opengl32/i386-windows/opengl32.dll dlls/opengl32/opengl32.so
+# win32u loads the private runtime's FreeType and MoltenVK. Keep Wine's default symbol visibility.
+mkdir -p ../build-win32u
+cd ../build-win32u
+FREETYPE=$(brew --prefix --installed freetype)
+[ -f Makefile ] || arch -x86_64 ../configure --enable-win64 --with-freetype --with-vulkan --without-fontconfig --without-x \
+  CC='clang -arch x86_64' CXX='clang++ -arch x86_64' \
+  FREETYPE_CFLAGS="-I$FREETYPE/include/freetype2" ac_cv_lib_soname_freetype=libfreetype.6.dylib \
+  ac_cv_lib_soname_vulkan=libMoltenVK.dylib LDFLAGS='-Wl,-rpath,@loader_path/../../' \
+  CFLAGS='-O2 -Wno-error -mmacosx-version-min=14.0'
+arch -x86_64 make -j"$JOBS" dlls/win32u/win32u.so
 cd "$BUILD"
 mkdir -p output/dxmt-x64 output/licenses
 for dll in d3d11 dxgi d3d10core winemetal; do
@@ -100,6 +111,8 @@ for dll in d3d11 dxgi d3d10core winemetal; do
 done
 cp dxmt/build/src/winemetal/unix/winemetal.so output/dxmt-x64/
 cp wine/build/dlls/winemac.drv/winemac.so output/winemac-patched.so
+cp wine/build-win32u/dlls/win32u/win32u.so output/win32u-patched.so
+codesign --force --sign - output/win32u-patched.so
 cp wine/build/dlls/winecoreaudio.drv/winecoreaudio.so output/winecoreaudio-patched.so
 x86_64-w64-mingw32-strip -o output/mmdevapi-x64.dll wine/build/dlls/mmdevapi/x86_64-windows/mmdevapi.dll
 x86_64-w64-mingw32-strip -o output/wow64cpu-x64.dll wine/build/dlls/wow64cpu/x86_64-windows/wow64cpu.dll

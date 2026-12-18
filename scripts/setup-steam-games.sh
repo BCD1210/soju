@@ -39,13 +39,15 @@ BASE="${SOJU_BASE:-$HOME/.battlenet-macos}"
 export WINEPREFIX="${WINEPREFIX:-$BASE/steam-bottle}"
 source "$ROOT/scripts/steam-runtime.sh"
 SUP="$BASE/steam-support/prebuilt"
-python3 - "$ROOT/resources/steam-support.json" <<'PYVERSION'
+HAS_WIN32U=$(python3 - "$ROOT/resources/steam-support.json" <<'PYVERSION'
 import json, platform, sys
 m=json.load(open(sys.argv[1]))
 version=lambda s: tuple(map(int,s.split('.')))
 if version(platform.mac_ver()[0]) < version(m['minimum_macos']):
     sys.exit('This Steam component build requires macOS '+m['minimum_macos']+' or later.')
+print(int('win32u-patched.so' in m['files']))
 PYVERSION
+)
 python3 "$ROOT/scripts/fetch-steam-support.py"
 # Voice lines in Windows Media Audio need GStreamer (#94); a failed download only costs those voices.
 python3 "$ROOT/scripts/fetch-gstreamer.py" >/dev/null || echo "GStreamer could not be downloaded; Steam games with WMA voices stay silent until soju update retries"
@@ -102,6 +104,15 @@ cp -f "$SUP/dxmt-x64/"{d3d11.dll,dxgi.dll,d3d10core.dll,winemetal.dll} "$WLIB/x8
 cp -f "$SUP/dxmt-x64/winemetal.so" "$WLIB/x86_64-unix/"
 [ -f "$WLIB/x86_64-unix/winemac.so.vanilla" ] || cp "$WLIB/x86_64-unix/winemac.so" "$WLIB/x86_64-unix/winemac.so.vanilla"
 cp -f "$SUP/winemac-patched.so" "$WLIB/x86_64-unix/winemac.so"
+# EnableMouseInPointer for games such as Potato Please. Only use a file pinned by the support manifest.
+WIN32U="$WLIB/x86_64-unix/win32u.so"
+if [ "$HAS_WIN32U" = 1 ]; then
+  [ -f "$WIN32U.vanilla" ] || cp "$WIN32U" "$WIN32U.vanilla"
+  rm -f "$WIN32U"
+  cp "$SUP/win32u-patched.so" "$WIN32U"
+elif [ -f "$WIN32U.vanilla" ]; then
+  mv -f "$WIN32U.vanilla" "$WIN32U"
+fi
 if [ -f "$SUP/winecoreaudio-patched.so" ]; then
   cp -f "$SUP/winecoreaudio-patched.so" "$WLIB/x86_64-unix/winecoreaudio.so"
   cp -f "$SUP/mmdevapi-x64.dll" "$WLIB/x86_64-windows/mmdevapi.dll"
