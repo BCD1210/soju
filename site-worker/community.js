@@ -3,6 +3,8 @@
 // POST /api/notify {"email", "source"} keeps the address in the AUTH KV namespace under "n:<email>"
 // (no expiry).
 
+import { readJson } from "./json-guard.js";
+
 const json = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json", "cache-control": "no-store" } });
 let minute = 0, notifyCount = 0;
 const tick = () => { const m = Math.floor(Date.now() / 60000); if (m !== minute) { minute = m; notifyCount = 0; } };
@@ -14,7 +16,14 @@ export async function notify(request, env) {
   if (site && site !== "same-origin") return json({ error: "Forbidden." }, 403);
   let input;
   const type = request.headers.get("content-type") || "";
-  try { input = type.includes("json") ? await request.json() : Object.fromEntries(await request.formData()); } catch { return json({ error: "Send the form." }, 400); }
+  if (type.includes("json")) {
+    const parsed = await readJson(request, { maxBytes: 8 * 1024, maxDepth: 8 });
+    if (parsed.error) return json({ error: parsed.status === 413 ? parsed.error : "Send the form." }, parsed.status);
+    input = parsed.value;
+  } else {
+    if (Number(request.headers.get("content-length") || 0) > 16 * 1024) return json({ error: "Too large." }, 413);
+    try { input = Object.fromEntries(await request.formData()); } catch { return json({ error: "Send the form." }, 400); }
+  }
   if (input.website) return json({ ok: true }); // honeypot
   const email = String(input.email || "").trim().toLowerCase().slice(0, 200);
   if (!/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]{2,}$/.test(email)) return json({ error: "That email doesn't look right." }, 400);
@@ -34,8 +43,9 @@ export async function wishlist(request, env) {
   if (!env.AUTH) return json({ error: "Not available right now." }, 503);
   const site = request.headers.get("sec-fetch-site");
   if (site && site !== "same-origin") return json({ error: "Forbidden." }, 403);
-  let input;
-  try { input = await request.json(); } catch { return json({ error: "Send JSON." }, 400); }
+  const parsed = await readJson(request, { maxBytes: 8 * 1024, maxDepth: 8 });
+  if (parsed.error) return json({ error: parsed.error }, parsed.status);
+  const input = parsed.value;
   const email = String(input.email || "").trim().toLowerCase().slice(0, 200);
   if (!/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]{2,}$/.test(email)) return json({ error: "That email doesn't look right." }, 400);
   const game = String(input.game || "");

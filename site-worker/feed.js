@@ -20,6 +20,8 @@
 // Only the nickname is ever shown; the address stays in the database. Operators are the addresses in FEED_ADMINS
 // (comma separated): their posts may be news (shown as Didim Labs), and they may hide any post.
 
+import { readJson } from "./json-guard.js";
+
 const json = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json", "cache-control": "no-store" } });
 // Photos: Soju sends each one already made small (long side 1600, JPEG) with a 560 px thumbnail, so nothing here resizes and
 // nothing is paid for: they sit in the same database as the posts (a D1 row holds 2 MB), and are served to be kept by caches.
@@ -210,7 +212,8 @@ export async function feed(request, env, url) {
   // The length must be stated: a body sent without one could be any size.
   const length = Number(request.headers.get("content-length") ?? NaN);
   if (!(length >= 0)) return json({ error: "Send the length." }, 411);
-  if (length > (path === "image" ? 800 : 16) * 1024) return json({ error: "Too large." }, 413);
+  const maxBytes = (path === "image" ? 800 : 16) * 1024;
+  if (length > maxBytes) return json({ error: "Too large." }, 413);
   if (path === "signout") {
     const m = /^Bearer ([A-Za-z0-9_-]{40,64})$/.exec(request.headers.get("authorization") || "");
     if (m) await db.prepare("DELETE FROM tokens WHERE hash = ?").bind(await sha(m[1])).run();
@@ -220,8 +223,9 @@ export async function feed(request, env, url) {
     await db.prepare("UPDATE accounts SET seen = ? WHERE email = ?").bind(Date.now(), me.email).run();
     return json({ ok: true });
   }
-  let input;
-  try { input = await request.json(); } catch { return json({ error: "Send JSON." }, 400); }
+  const parsed = await readJson(request, { maxBytes, maxDepth: 8 });
+  if (parsed.error) return json({ error: parsed.error }, parsed.status);
+  const input = parsed.value;
   const now = Date.now();
 
   if (path === "nick") {

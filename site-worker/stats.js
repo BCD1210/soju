@@ -8,6 +8,8 @@
 //            how soju (the library's Play button) | steam (Steam's own window) | store (Battle.net, Epic or GOG's own window)
 // Per-game totals feed the "Plays" label on the game pages (site/soju_plays.py); nothing about one install is published.
 
+import { readJson } from "./json-guard.js";
+
 const json = (body, status = 200, extra = {}) => new Response(JSON.stringify(body), {
   status, headers: { "content-type": "application/json", "cache-control": "no-store", ...extra },
 });
@@ -47,14 +49,9 @@ export async function stats(request, env, url) {
   const sent = (perAddress.get(address) || 0) + 1;
   perAddress.set(address, sent);
   if (sent > 10) return json({ error: "Busy, try later." }, 429);
-  if (Number(request.headers.get("content-length") || 0) > 64 * 1024) return json({ error: "Too large." }, 413);
-  let input;
-  try {
-    // A body sent without a length is measured after it is read, before anything is parsed.
-    const body = await request.text();
-    if (body.length > 64 * 1024) return json({ error: "Too large." }, 413);
-    input = JSON.parse(body);
-  } catch { return json({ error: "Send JSON." }, 400); }
+  const parsed = await readJson(request, { maxBytes: 64 * 1024, maxDepth: 8 });
+  if (parsed.error) return json({ error: parsed.error }, parsed.status);
+  const input = parsed.value;
   const id = text(input?.id, 40).toLowerCase();
   if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(id)) return json({ error: "Bad id." }, 400);
   const kind = input.kind;

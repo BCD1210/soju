@@ -19,6 +19,7 @@ import { auth } from "./auth.js";
 import { notify, wishlist } from "./community.js";
 import { stats } from "./stats.js";
 import { feed } from "./feed.js";
+import { readJson } from "./json-guard.js";
 const HOME = "didimlabs.com";
 const POLAR = "https://api.polar.sh/v1";
 const POLAR_VERSION = "2026-10";
@@ -38,9 +39,11 @@ const json = (body, status = 200) =>
 async function download(request, env) {
   if (request.method !== "POST") return json({ error: "Use POST." }, 405);
   if (!env.POLAR_TOKEN) return json({ error: "The store is not configured yet." }, 503);
-  let input;
-  try { input = await request.json(); } catch { return json({ error: "Send JSON." }, 400); }
-  const game = GAMES[input && input.game];
+  const parsed = await readJson(request, { maxBytes: 8 * 1024, maxDepth: 8 });
+  if (parsed.error) return json({ error: parsed.error }, parsed.status);
+  const input = parsed.value;
+  const id = input && input.game;
+  const game = Object.hasOwn(GAMES, id) ? GAMES[id] : null;
   const key = typeof input?.key === "string" ? input.key.trim() : "";
   if (!game) return json({ error: "Unknown game." }, 404);
   if (!/^[A-Za-z0-9-]{8,100}$/.test(key)) return json({ error: "That license key does not look right." }, 400);
@@ -84,8 +87,9 @@ let checkoutMinute = 0, checkoutsThisMinute = 0;
 async function startCheckout(request, env) {
   if (request.method !== "POST") return json({ error: "Use POST." }, 405);
   if (!env.POLAR_TOKEN) return json({ error: "The store is not configured yet." }, 503);
-  let input;
-  try { input = await request.json(); } catch { return json({ error: "Send JSON." }, 400); }
+  const parsed = await readJson(request, { maxBytes: 8 * 1024, maxDepth: 8 });
+  if (parsed.error) return json({ error: parsed.error }, parsed.status);
+  const input = parsed.value;
   const id = input && input.game;
   const game = Object.hasOwn(GAMES, id) ? GAMES[id] : null;
   if (!game || !game.product) return json({ error: "Unknown game." }, 404);
@@ -151,6 +155,7 @@ async function inquiry(request, env) {
   const site = request.headers.get("sec-fetch-site");
   if (site && site !== "same-origin") return json({ error: "Forbidden." }, 403);
   if (!env.MAILER || !env.SPONSOR_TO) return json({ error: "Please email hello@didimlabs.com." }, 503);
+  if (Number(request.headers.get("content-length") || 0) > 32 * 1024) return json({ error: "Too large." }, 413);
   let form;
   try { form = await request.formData(); } catch { return json({ error: "Send the form." }, 400); }
   if (form.get("website")) return json({ ok: true }); // honeypot
@@ -204,8 +209,12 @@ export default {
     const checkoutPath = url.pathname.match(/^\/api\/didim\/checkout\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/);
     if (checkoutPath) return request.method === "GET" ? checkoutStatus(env, checkoutPath[1]) : json({ error: "Use GET." }, 405);
     if (url.pathname === "/api/sponsor/inquiry") return inquiry(request, env);
+    if (request.method !== "GET" && request.method !== "HEAD") return new Response("Method Not Allowed", { status: 405 });
     const upstream = new URL("https://bcd1210.github.io/soju" + url.pathname + url.search);
-    const res = await fetch(upstream, { headers: { "User-Agent": "soju-site" }, cf: { cacheTtlByStatus: { "200-299": 300, "300-599": 0 } } });
+    if (upstream.origin !== "https://bcd1210.github.io" || (upstream.pathname !== "/soju" && !upstream.pathname.startsWith("/soju/"))) {
+      return new Response("Not Found", { status: 404 });
+    }
+    const res = await fetch(upstream, { method: request.method, headers: { "User-Agent": "soju-site" }, cf: { cacheTtlByStatus: { "200-299": 300, "300-599": 0 } } });
     const headers = new Headers(res.headers);
     headers.delete("content-security-policy");
     headers.set("x-content-type-options", "nosniff");

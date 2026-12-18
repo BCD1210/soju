@@ -8,9 +8,17 @@
 // under a:<email>. Secrets: GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, APPLE_SERVICES_ID,
 // APPLE_TEAM_ID, APPLE_KEY_ID, APPLE_PRIVATE_KEY (the .p8 text).
 import { issueToken } from "./feed.js";
+import { readBodyText } from "./json-guard.js";
 
 const STATE = /^[A-Za-z0-9_-]{32,64}$/;
 const TTL = 600;
+
+function safeEqual(a, b) {
+  if (typeof a !== "string" || typeof b !== "string" || a.length !== b.length) return false;
+  let diff = 0;
+  for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return diff === 0;
+}
 
 const page = (title, text) => new Response(`<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${title}</title><style>body{font:16px/1.5 -apple-system,system-ui,sans-serif;background:#121413;color:#e7e9e6;display:grid;place-items:center;min-height:90vh;margin:0 16px}
@@ -96,7 +104,14 @@ export async function auth(request, env, url, { home, games, polar, org }) {
   const cb = url.pathname.match(/^\/auth\/callback\/(apple|google)$/);
   if (cb) {
     const name = cb[1], p = providers[name];
-    const params = request.method === "POST" ? new URLSearchParams(await request.text()) : url.searchParams;
+    let params;
+    if (request.method === "POST") {
+      const body = await readBodyText(request, 16 * 1024);
+      if (body.error) return page("That sign-in link is broken", "Start again from Soju.");
+      params = new URLSearchParams(body.text);
+    } else {
+      params = url.searchParams;
+    }
     const state = params.get("state") || "", code = params.get("code") || "";
     if (!STATE.test(state)) return page("That sign-in link is broken", "Start again from Soju.");
     const saved = await env.AUTH.get("s:" + state, "json");
@@ -112,7 +127,7 @@ export async function auth(request, env, url, { home, games, polar, org }) {
     let c;
     try { c = claims(token.id_token); } catch { return fail("Sign-in didn't work", "Close this tab and try again from Soju.", "The sign-in could not be confirmed."); }
     const verified = c.email_verified === true || c.email_verified === "true";
-    if (c.aud !== p.clientId(env) || !p.issuers.includes(c.iss) || !c.email || !verified || c.exp * 1000 < Date.now()) {
+    if (c.aud !== p.clientId(env) || !p.issuers.includes(c.iss) || !c.email || !verified || !(typeof c.exp === "number" && c.exp * 1000 > Date.now())) {
       return fail("Sign-in didn't work", "Close this tab and try again from Soju.", "That account has no confirmed email.");
     }
     const email = String(c.email).toLowerCase();
@@ -147,7 +162,7 @@ main{max-width:440px;text-align:center}img{width:72px;height:72px}h1{font-size:2
     if (!saved) return json({ status: "expired" });
     if (saved.status === "done") {
       const code = url.searchParams.get("code") || "";
-      if (!code || code !== saved.handoff) {
+      if (!code || !safeEqual(code, saved.handoff)) {
         // Soju 1.13.1 and later send v=2 and wait for the code; older versions are told to update.
         return url.searchParams.get("v") === "2" ? json({ status: "pending" })
           : json({ status: "failed", error: "Update Soju to sign in: restart it and choose Update and Restart, or download the new version from didimlabs.com." });
