@@ -118,8 +118,11 @@ class RendererTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "lowercase"): self.configure("dxvk")
 
     def test_steam_client_and_unknown_architecture_are_rejected(self):
-        steam = self.game.parent / "Steam.exe"; pe(steam)
-        with self.assertRaises(ValueError): self.configure("dxvk", steam)
+        for name in ("Steam.exe", "SteamSysInfo.exe"):
+            steam = self.game.parent / name
+            pe(steam)
+            with self.assertRaisesRegex(ValueError, "Steam client"):
+                self.configure("dxvk", steam)
         pe(self.game, b"\x64\xaa")
         with self.assertRaisesRegex(ValueError, "x86-64"): self.configure("dxvk")
 

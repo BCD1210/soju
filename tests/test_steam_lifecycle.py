@@ -3,6 +3,7 @@ import importlib.util
 import os
 from pathlib import Path
 import shlex
+import socket
 import subprocess
 import tempfile
 import unittest
@@ -71,7 +72,351 @@ class SteamSessionTests(unittest.TestCase):
                     session.stop(prefix, root / "runtime")
 
 
+class SteamShowTests(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.base = base = Path(tmp.name)
+        self.scripts = scripts = base / "scripts"
+        scripts.mkdir()
+        for name in ("desktop-action.sh", "play.sh", "d2r-macos.sh", "steam-gptk.sh", "bottle-leftovers.sh"):
+            (scripts / name).symlink_to(ROOT / "scripts" / name)
+        (scripts / "steam-runtime.sh").write_text(
+            f'source {shlex.quote(str(ROOT / "scripts/steam-runtime.sh"))}\n'
+            'prefix_server_dir() { echo "$SOJU_BASE"; }\n')
+        executable(base / "pgrep", '[[ "$2" != *steam*exe* || "$RUNNING" == 1 ]]\n')
+        executable(base / "python3", 'printf "%s\\n" "$@" >> "$SOJU_BASE/calls"\n')
+        self.calls = base / "calls"
+        self.calls.touch()
+        self.server = socket.socket(socket.AF_UNIX)
+        self.addCleanup(self.server.close)
+        self.env = dict(SOJU_BASE=tmp.name, SOJU_STEAM_WINE=str(base / "wine"), HOME=tmp.name,
+                        SOJU_LAUNCHER_ENGINE=str(base / "launcher engine"), RUNNING="1", PATH=f"{base}:/usr/bin:/bin")
+        self.install("wine", "steam-bottle")
+
+    def install(self, engine, bottle):
+        prefix = self.base / bottle
+        client = prefix / "drive_c/Program Files (x86)/Steam/steam.exe"
+        client.parent.mkdir(parents=True, exist_ok=True)
+        client.touch()
+        binary = self.base / engine / "bin/wine"
+        executable(binary, 'printf "%s\\n" "$0" "$WINEPREFIX" "${WINEMSYNC:-0}" "$@" >> "$SOJU_BASE/calls"\n'
+                           'if [[ "$2" == -ifrunning ]]; then exit "${RESULT:-0}"; fi\n')
+        if engine != "wine":
+            (self.base / "steam-gptk").touch()
+            (prefix / ".soju-steam-engine").write_text(str(self.base / engine) + "\n")
+        self.expected = [str(binary), str(prefix), "0" if engine == "wine" else "1",
+                         r"C:\Program Files (x86)\Steam\steam.exe", "-ifrunning", "steam://open/main"]
+
+    def action(self, *args, script="desktop-action.sh"):
+        self.calls.write_text("")
+        result = subprocess.run(["/bin/bash", str(self.scripts / script), *args], env=self.env,
+                                capture_output=True, text=True, timeout=10)
+        return result.returncode, self.calls.read_text().splitlines()
+
+    def test_game_defaults_follow_the_update_result(self):
+        (self.base / "wine/.soju-runtime").write_text("old")
+        executable(self.base / "python3", '[ "$1" != -c ] || echo new\n')
+        executable(self.scripts / "gl-app-defaults.sh", 'echo "defaults $1" >> "$SOJU_BASE/calls"\n')
+        executable(self.scripts / "setup-steam-games.sh", '''
+[ "$1" = --launch ] || exit 2
+exit "$UPDATE"
+''')
+        for status in ("0", "1"):
+            self.env["UPDATE"] = status
+            result, calls = self.action("launch", "steam")
+            self.assertEqual(result, 0)
+            self.assertIn("-cef-single-process", calls)
+            defaults = "defaults " + str(self.base / "wine/bin/wine")
+            self.assertEqual(calls.count(defaults), 1 if status == "0" else 0)
+            if status == "0":
+                self.assertLess(calls.index(defaults), calls.index("-cef-single-process"))
+
+    def test_show_and_open_reuse_the_active_engine_without_setup(self):
+        self.server.bind(str(self.base / "socket"))
+        for engine in ("wine", "cx26-engine-steam", "launcher engine"):
+            if engine != "wine":
+                self.install(engine, "steam-gptk-bottle")
+            for args in (("show-steam",), ("launch", "steam")):
+                with self.subTest(engine=engine, args=args):
+                    self.assertEqual(self.action(*args), (0, self.expected))
+
+    def test_show_cannot_start_steam_during_setup_or_shutdown(self):
+        self.assertEqual(self.action("show-steam"), (1, []))  # Steam in a different bottle.
+        self.server.bind(str(self.base / "socket"))
+        self.env["RUNNING"] = "0"
+        self.assertEqual(self.action("show-steam"), (1, []))  # Wine alone.
+        self.env.update(RUNNING="1", RESULT="255")  # Client exited after the socket check.
+        self.assertEqual(self.action("show-steam"), (1, self.expected))
+        status, calls = self.action("launch", "steam")
+        self.assertEqual(status, 0)
+        self.assertIn("-cef-single-process", calls)  # Open still starts the client.
+
+    def test_open_does_not_swallow_a_game_launch(self):
+        self.server.bind(str(self.base / "socket"))
+        game = "steam://rungameid/70"
+        status, calls = self.action("steam", game, script="play.sh")
+        self.assertEqual(status, 0)
+        self.assertNotIn("-ifrunning", calls)
+        self.assertIn("watch", calls)
+        self.assertIn(game, calls)
+
+
+class SteamRegistryTests(unittest.TestCase):
+    def test_profiles_recheck_the_bottle_when_pgrep_misses_wineserver(self):
+        with tempfile.TemporaryDirectory() as tmp, socket.socket(socket.AF_UNIX) as server:
+            base = Path(tmp)
+            steam = base / "steam-bottle/drive_c/Program Files (x86)/Steam"
+            steam.mkdir(parents=True)
+            (steam / "steam.exe").touch()
+            for script in ("play.sh", "d2r-macos.sh", "bottle-leftovers.sh"):
+                (base / script).symlink_to(ROOT / "scripts" / script)
+            (base / "steam-runtime.sh").write_text(
+                f'source {shlex.quote(str(ROOT / "scripts/steam-runtime.sh"))}\n'
+                'prefix_server_dir() { echo "$SOJU_BASE"; }\n')
+            executable(base / "wine/bin/wine", "exit 0\n")
+            # Wine is active without a Steam client, so normal launch work still applies.
+            executable(base / "pgrep", '[[ "$2" != */bin/wineserver && "$2" != *steam*exe* ]]\n')
+            executable(base / "python3", r'''
+if [[ "$1" == */steam-profiles.py ]]; then
+  echo "$2" >> "$SOJU_BASE/profiles"
+  if [[ "$2" == apply && "$START" == during ]]; then ln -s bound "$SOJU_BASE/socket"; fi
+fi
+''')
+            server.bind(str(base / "bound"))
+            for start, expected in (("idle", ["apply", "options", "nwjs"]),
+                                    ("during", ["apply", "nwjs"]), ("running", ["nwjs"])):
+                with self.subTest(start=start):
+                    (base / "socket").unlink(missing_ok=True)
+                    if start == "running":
+                        (base / "socket").symlink_to("bound")
+                    (base / "profiles").write_text("")
+                    env = dict(os.environ, SOJU_BASE=tmp, WINEPREFIX=str(base / "steam-bottle"),
+                               SOJU_STEAM_WINE=str(base / "wine"), START=start, PATH=f"{tmp}:/usr/bin:/bin")
+                    subprocess.run(["/bin/bash", str(base / "play.sh"), "steam"], env=env, check=True,
+                                   capture_output=True, timeout=10)
+                    self.assertEqual((base / "profiles").read_text().splitlines(), expected)
+
+    def test_launch_needs_unambiguous_saved_values_and_a_stopped_server(self):
+        registry = r'''WINE REGISTRY Version 2
+[Software\\Microsoft\\Windows\\CurrentVersion\\Run]
+[Software\\Wine\\AppDefaults\\STEAM.EXE\\DllOverrides] 1700000000
+"WineCoreAudio.drv"="disabled"
+'''
+        check = r'''
+source "$1"
+prefix_server_dir() { echo "$WINEPREFIX"; }
+soju_steam_registry_matches 'HKCU\Software\Microsoft\Windows\CurrentVersion\Run' Steam absent \
+  'HKCU\Software\Wine\AppDefaults\steam.exe\DllOverrides' winecoreaudio.drv present
+'''
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "user.reg"
+
+            def matches(text):
+                path.write_text(text)
+                return subprocess.run(["/bin/bash", "-c", check, "_", str(ROOT / "scripts/steam-runtime.sh")],
+                                      env={**os.environ, "WINEPREFIX": tmp}).returncode == 0
+
+            self.assertTrue(matches(registry))
+            self.assertFalse(matches(registry.replace("Run]", 'Run]\n"sTeAm"="steam.exe -silent"')))
+            self.assertFalse(matches(registry.replace("STEAM.EXE", "other.exe")))
+            self.assertFalse(matches(registry.replace("WineCoreAudio.drv", "other")))
+            self.assertFalse(matches(registry + '"winecoreaudio.drv"="builtin"\n'))
+            self.assertFalse(matches(registry + registry))
+            self.assertFalse(matches(registry.replace('"disabled"', '"broken')))
+            self.assertFalse(matches(registry.replace("Version 2", "Version 1")))
+            with socket.socket(socket.AF_UNIX) as server:
+                server.bind(str(Path(tmp) / "socket"))
+                self.assertFalse(matches(registry))
+
+
 class SteamInstallRecoveryTests(unittest.TestCase):
+    def component_update(self, gst_status=0, wine_status=0, ready=False, registry="original", repair=False, launch=False):
+        temp = tempfile.TemporaryDirectory(prefix="soju steam update ' ")
+        self.addCleanup(temp.cleanup)
+        base = Path(temp.name)
+        runtime = base / "steam-runtime"
+        prefix = base / "steam-bottle"
+        support = base / "steam-support/prebuilt"
+        stubs = base / "stubs"
+        for path in (prefix / "drive_c/windows/system32", support / "dxmt-x64",
+                     runtime / "lib/wine/x86_64-windows", runtime / "lib/wine/x86_64-unix"):
+            path.mkdir(parents=True)
+        for dll in ("d3d11", "dxgi", "d3d10core"):
+            (runtime / f"lib/wine/x86_64-windows/{dll}.dll").touch()
+            (support / f"dxmt-x64/{dll}.dll").touch()
+        lib = runtime / "lib"
+        (lib / "libicu.1.dylib").write_bytes(b"unchanged")
+        (lib / "libicu.dylib").symlink_to("libicu.1.dylib")
+        self.icu = (lib / "libicu.dylib").stat()
+        (lib / "libMoltenVK.dylib").write_bytes(b"old")
+        self.vulkan_inode = (lib / "libMoltenVK.dylib").stat().st_ino
+        (support / "libMoltenVK.dylib").write_bytes(b"new")
+        unix = runtime / "lib/wine/x86_64-unix"
+        (unix / "winemac.so").write_bytes(b"old")
+        self.winemac_inode = (unix / "winemac.so").stat().st_ino
+        (support / "winemac-patched.so").write_bytes(b"new")
+        (unix / "ntdll.so").write_bytes(b"unchanged")
+        self.ntdll_inode = (unix / "ntdll.so").stat().st_ino
+        (unix / "winemetal.so").write_bytes(b"same")
+        self.metal = (unix / "winemetal.so").stat()
+        (support / "dxmt-x64/winemetal.so").write_bytes(b"same")
+        (support / "dxmt-x64/winemetal.dll").touch()
+        (prefix / "user.reg").write_text(registry)
+        previous = "new" if ready else "old"
+        (runtime / ".soju-runtime").write_text(previous)
+        (prefix / ".soju-steam-games").write_text(previous)
+        (support / ".soju-support-version").write_text("new")
+        executable(runtime / "bin/wineserver", "exit 0\n")
+        self.server = (runtime / "bin/wineserver").stat()
+        executable(runtime / "bin/wine", r'''
+case "$0" in */.steam-runtime.*/bin/wine)
+  if [ "$1" = --version ]; then echo prepared >&"$READY_WRITE"; exit "$WINE_STATUS"; fi
+  echo "$*" >> "$SOJU_BASE/registry-calls"
+  echo changed > "$WINEPREFIX/user.reg";;
+esac
+echo wine-11.0
+''')
+        executable(stubs / "mv", 'test -f "$SOJU_BASE/gst-done" || exit 80\nexec /bin/mv "$@"\n')
+        # The plugin fetch cannot finish until Wine's last check. Bound the
+        # read so a serial setup fails the test instead of hanging forever.
+        executable(stubs / "python3", r'''
+case "$1" in
+  -) cat >/dev/null;;
+  */fetch-gstreamer.py)
+    if [ "$PREVIOUS" = old ]; then read -r -t 10 -u "$READY_READ" || exit 81; fi
+    [ "$(cat "$WINEPREFIX/.soju-steam-games")" = "$PREVIOUS" ] || exit 82
+    touch "$SOJU_BASE/gst-done"
+    exit "$GST_STATUS";;
+  */fetch-steam-support.py|*/steam-session.py) exit 0;;
+  *) exit 83;;
+esac
+''')
+        read_fd, write_fd = os.pipe()
+        self.addCleanup(os.close, read_fd)
+        self.addCleanup(os.close, write_fd)
+        args = ["/bin/bash", str(ROOT / "scripts/setup-steam-games.sh")]
+        if repair:
+            args.append("--repair")
+        if launch:
+            args.append("--launch")
+        result = subprocess.run(args,
+                                env={"SOJU_BASE": str(base), "PATH": str(stubs) + ":/usr/bin:/bin",
+                                     "GST_STATUS": str(gst_status), "WINE_STATUS": str(wine_status),
+                                     "PREVIOUS": previous, "READY_READ": str(read_fd), "READY_WRITE": str(write_fd)},
+                                pass_fds=(read_fd, write_fd), capture_output=True, text=True, timeout=30)
+        self.assertTrue((base / "gst-done").exists(), result.stdout + result.stderr)
+        self.assertFalse(list(base.glob(".steam-runtime.*")))
+        self.assertEqual(result.stdout.count("GStreamer could not be downloaded"), 1 if gst_status else 0)
+        return base, result
+
+    def test_update_reuses_only_unchanged_files_and_keeps_rollback_independent(self):
+        base, result = self.component_update()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        new = base / "steam-runtime/lib/wine/x86_64-unix"
+        old = base / "steam-runtime.previous/lib/wine/x86_64-unix"
+        self.assertEqual((new / "winemac.so").read_bytes(), b"new")
+        self.assertNotEqual((new / "winemac.so").stat().st_ino, self.winemac_inode)
+        self.assertEqual((old / "winemac.so").read_bytes(), b"old")
+        # Renaming a single .so preserves its inode but invalidates Rosetta's cache.
+        metal = (new / "winemetal.so").stat()
+        self.assertEqual((metal.st_ino, metal.st_ctime_ns), (self.metal.st_ino, self.metal.st_ctime_ns))
+        self.assertEqual((new / "ntdll.so").stat().st_ino, self.ntdll_inode)
+        (new / "ntdll.so").write_bytes(b"edited")
+        self.assertEqual((old / "ntdll.so").read_bytes(), b"unchanged")
+
+        lib = base / "steam-runtime/lib"
+        backup = base / "steam-runtime.previous/lib"
+        icu = (lib / "libicu.dylib").stat()
+        self.assertEqual((icu.st_ino, icu.st_ctime_ns), (self.icu.st_ino, self.icu.st_ctime_ns))
+        self.assertNotEqual((backup / "libicu.dylib").stat().st_ino, icu.st_ino)
+        self.assertNotEqual((lib / "libMoltenVK.dylib").stat().st_ino, self.vulkan_inode)
+        self.assertEqual((lib / "libMoltenVK.dylib").read_bytes(), b"new")
+        self.assertEqual((backup / "libMoltenVK.dylib").read_bytes(), b"old")
+        server = (base / "steam-runtime/bin/wineserver").stat()
+        self.assertEqual((server.st_ino, server.st_ctime_ns), (self.server.st_ino, self.server.st_ctime_ns))
+        self.assertNotEqual((base / "steam-runtime.previous/bin/wineserver").stat().st_ino, server.st_ino)
+
+    def test_reuse_skips_mismatched_or_linked_copies(self):
+        for problem in ("changed", "hardlink", "outside"):
+            with self.subTest(problem=problem), tempfile.TemporaryDirectory() as tmp:
+                old, new = (Path(tmp) / name / "lib" for name in ("installed", "staged"))
+                for lib in (old, new):
+                    (lib / "wine").mkdir(parents=True)
+                    (lib / "wine/dll").write_bytes(b"old")
+                    if problem == "outside":
+                        (lib.parent / "external").touch()
+                        (lib / "alias").symlink_to("../external")
+                if problem == "changed":
+                    (new / "wine/dll").write_bytes(b"new")
+                if problem == "hardlink":
+                    os.link(old / "wine/dll", Path(tmp) / "linked")
+                original = old.stat().st_ino
+                subprocess.run(["/usr/bin/python3", ROOT / "scripts/steam-reuse.py",
+                                old.parent, new.parent], check=True)
+                self.assertEqual(old.stat().st_ino, original)
+
+    def test_explicit_repair_still_replaces_the_whole_runtime(self):
+        base, result = self.component_update(repair=True)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertNotEqual((base / "steam-runtime/lib/wine/x86_64-unix/ntdll.so").stat().st_ino,
+                            self.ntdll_inode)
+
+    def test_component_update_only_starts_wine_for_stale_settings(self):
+        registry = "WINE REGISTRY Version 2\n"
+        for app in ("", "steam.exe", "steamwebhelper.exe", "steamwebhelper_real.exe", "steamservice.exe"):
+            key = r"Software\\Wine" + (rf"\\AppDefaults\\{app}" if app else "")
+            registry += rf"[{key}\\DllOverrides]" + "\n"
+            for dll in ("d3d11", "d3d10core", "dxgi", "winemetal"):
+                value = "builtin" if not app else "disabled" if dll == "winemetal" else "native"
+                registry += f'"{dll}"="{value}"\n'
+        # Missing only GoldSrc preferences: an auto-update need not start a
+        # second Wine session, but standalone setup still checks both games.
+        base, result = self.component_update(registry=registry, launch=True)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertFalse((base / "registry-calls").exists())
+        base, result = self.component_update(registry=registry)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual((base / "registry-calls").read_text().count("/v DisabledExtensions"), 2)
+        for app in ("hl.exe", "svencoop.exe"):
+            registry += rf"[Software\\Wine\\AppDefaults\\{app}\\OpenGL]" + '\n"DisabledExtensions"=""\n'
+        base, result = self.component_update(registry=registry)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertFalse((base / "registry-calls").exists())
+        self.assertEqual((base / "steam-bottle/user.reg").read_text(), registry)
+        self.assertEqual((base / "steam-runtime/.soju-runtime").read_text().strip(), "new")
+        wrong = registry.replace('"dxgi"="native"', '"dxgi"="builtin"', 1)
+        base, result = self.component_update(registry=wrong)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        calls = (base / "registry-calls").read_text().splitlines()
+        self.assertEqual(sum(line.startswith("reg add ") for line in calls), 20)
+        self.assertIn(r"reg add HKCU\Software\Wine\AppDefaults\steam.exe\DllOverrides /v dxgi /t REG_SZ /d native /f",
+                      calls)
+
+    def test_gstreamer_overlaps_setup_and_finishes_before_runtime_is_published(self):
+        for status in (0, 1):
+            with self.subTest(gstreamer=status):
+                base, result = self.component_update(gst_status=status)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual((base / "steam-runtime/.soju-runtime").read_text().strip(), "new")
+                self.assertEqual((base / "steam-bottle/.soju-steam-games").read_text().strip(), "new")
+
+    def test_current_runtime_still_checks_plugins_without_rebuilding_wine(self):
+        base, result = self.component_update(gst_status=1, ready=True)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual((base / "steam-bottle/user.reg").read_text(), "original")
+        self.assertFalse((base / "steam-runtime.previous").exists())
+
+    def test_failed_runtime_still_waits_for_gstreamer_and_rolls_back(self):
+        base, result = self.component_update(gst_status=1, wine_status=42)
+        self.assertEqual(result.returncode, 42, result.stderr)
+        self.assertEqual((base / "steam-runtime/.soju-runtime").read_text(), "old")
+        unix = base / "steam-runtime/lib/wine/x86_64-unix"
+        self.assertEqual((unix / "ntdll.so").read_bytes(), b"unchanged")
+        self.assertEqual((unix / "winemac.so").read_bytes(), b"old")
+        self.assertEqual((base / "steam-runtime/lib/libMoltenVK.dylib").read_bytes(), b"old")
+        self.assertEqual((base / "steam-bottle/user.reg").read_text(), "original")
+
     def test_existing_client_still_runs_runtime_preparation_before_renderer(self):
         stage = (ROOT / "install.sh").read_text().split("# ---------- 3. Launchers ----------")[1].split("# ---------- 4. App bundles")[0]
         with tempfile.TemporaryDirectory() as t:

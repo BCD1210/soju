@@ -21,8 +21,9 @@ replaced, so Apple's d3d11/d3d12/dxgi/atidxx64/nvapi64 shims and
 - Own bottle, `steam-gptk-bottle`, an APFS clone of `steam-bottle`: installed
   games carry over without downloading. Steam's saved sign-in does not (it is
   tied to the engine), so Steam asks to sign in once there.
-- Steam updates put the real `steamwebhelper.exe` back; without the wrapper the
-  window is black. `play.sh` redeploys it on every launch, as on Wine 11.
+- Steam updates can restore the original `steamwebhelper.exe`, leaving a black
+  window. On both engines, `play.sh` checks the wrapper when starting Steam
+  and restores it if needed.
 - `soju steam-gptk off` goes back to `steam-bottle` on Wine 11 + DXMT, still
   signed in. The DXVK profiles (`steam-profiles.json`) apply only there.
 
@@ -65,6 +66,7 @@ Two D3D11 implementations must coexist in one prefix:
 | consumer | needs | gets it via |
 | --- | --- | --- |
 | Steam client (32-bit steam.exe + 64-bit CEF helper) | vanilla wined3d | per-app `DllOverrides=native` → marker-stripped vanilla copies in `system32` |
+| Steam GPU query (`steamsysinfo.exe`) | vanilla DXGI | `play.sh` sets `dxgi=native` if unset so login can finish without loading DXMT for the first time |
 | 64-bit games | DXMT (D3D11→Metal) | global `DllOverrides=builtin` → DXMT dlls installed as bundle builtins (x86_64 only) |
 
 Hard-won facts, in the order they burned us:
@@ -221,6 +223,9 @@ scripts/setup-steam-games.sh      # verified download + private DXMT/winemac run
 scripts/play.sh steam             # play
 ```
 
+If Steam is open behind Soju, click **Running** in its Stores row. If the
+row shows **Sign in**, choose **Open Steam** from the row’s menu. Both
+actions bring the existing window forward without repeating setup.
 
 ### Repairing and removing Steam
 
