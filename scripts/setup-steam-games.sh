@@ -49,10 +49,12 @@ if version(platform.mac_ver()[0]) < version(m['minimum_macos']):
 print(int('win32u-patched.so' in m['files']))
 PYVERSION
 )
+[ ! -s "${SOJU_STEAM_PROGRESS:-}" ] || exit 0
 python3 "$ROOT/scripts/fetch-steam-support.py"
 # Voice lines in Windows Media Audio need GStreamer (#94); a failed download only costs those voices.
 python3 "$ROOT/scripts/fetch-gstreamer.py" >/dev/null || echo "GStreamer could not be downloaded; Steam games with WMA voices stay silent until soju update retries"
 B="$WINEPREFIX/drive_c/windows"
+[ ! -s "${SOJU_STEAM_PROGRESS:-}" ] || exit 0
 soju_steam_progress "1/5 Preparing files…"
 [ -d "$B/system32" ] || { echo "Install Steam first: soju steam-install"; exit 1; }
 unset DYLD_FALLBACK_LIBRARY_PATH WINEDLLOVERRIDES WINEMSYNC ROSETTA_ADVERTISE_AVX
@@ -96,6 +98,8 @@ printf 'Preparing the Soju Steam runtime (existing Wine app is preserved)\n'
 ditto "$SOURCE" "$NEW"
 WAPP="$NEW"
 WLIB="$WAPP/lib/wine"
+# Past this point finish the update or roll it back, even if the user cancels.
+[ ! -s "${SOJU_STEAM_PROGRESS:-}" ] || exit 0
 soju_steam_progress "3/5 Installing components…"
 WINE="$WAPP/bin/wine"
 

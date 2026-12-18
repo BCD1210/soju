@@ -59,19 +59,28 @@ fi
 # that otherwise holds them at start (scripts/ue_driver_warning.py).
 case "$MODE" in *-kill|kill|controllers) ;; *) python3 "$(dirname "${BASH_SOURCE[0]}")/ue_driver_warning.py" "$WINEPREFIX" >/dev/null 2>&1 || true ;; esac
 
-steam_loading_interface() {
-  if [ "${SOJU_STEAM_PROGRESS:-0}" = 1 ]; then
-    soju_steam_progress "Loading interface…"
-    exec 9>&-
-    unset SOJU_STEAM_PROGRESS
-  fi
-}
-# Only GUI opens request progress. Keep the pipe separate from Wine output.
-if [[ "$MODE" == steam && $# == 1 && -x "${SOJU_STEAM_STARTUP:-}" ]]; then
-  exec 9> >(exec "$SOJU_STEAM_STARTUP" "$$" >/dev/null 2>&1)
-  export SOJU_STEAM_PROGRESS=1
+# The window records a cancellation for the installer, then signals its parent.
+# Bash defers TERM until setup returns. After exec, the same PID is just this
+# launch's Wine client. No bottle-wide shutdown or long-lived wrapper needed.
+unset SOJU_STEAM_PROGRESS
+if [[ "$MODE" == steam && $# == 1 && -x "${SOJU_STEAM_STARTUP:-}" ]] &&
+   SOJU_STEAM_PROGRESS=$(mktemp "${TMPDIR:-/tmp}/soju-steam.XXXXXXXX"); then
+  export SOJU_STEAM_PROGRESS
+  trap 'rm -f "$SOJU_STEAM_PROGRESS"' EXIT
+  trap 'exit 0' TERM
+  exec 9> >(exec "$SOJU_STEAM_STARTUP" "$$" >"$SOJU_STEAM_PROGRESS" 2>/dev/null)
 fi
 unset SOJU_STEAM_STARTUP
+
+steam_loading() {
+  [ -n "${SOJU_STEAM_PROGRESS:-}" ] || return 0
+  [ ! -s "$SOJU_STEAM_PROGRESS" ] || exit 0
+  soju_steam_progress "Loading interface…"
+  exec 9>&-
+  rm -f "$SOJU_STEAM_PROGRESS"
+  trap - EXIT
+  unset SOJU_STEAM_PROGRESS
+}
 
 # The EA app, Rockstar Games Launcher and Ubisoft Connect run on the launcher
 # engine: the CX engine plus a Mac driver and DXMT that let their browser UIs
@@ -478,7 +487,7 @@ case "$MODE" in
         { [ -x "$REAPER" ] && ( "$REAPER" "$WINEPREFIX" "$ENGINE/bin/wineserver" steam >/dev/null 2>&1 & ); }
       STEAM_CMD=("C:\\Program Files (x86)\\Steam\\steam.exe" -no-cef-sandbox -cef-single-process)
       [ -f "$WINEPREFIX/drive_c/Program Files (x86)/Steam/steamui.dll" ] && STEAM_CMD+=(-noverifyfiles)
-      steam_loading_interface
+      steam_loading
       if [ "$STEAM_COLD" = 1 ]; then
         ( "$ENGINE/bin/wine" "${STEAM_CMD[@]}" "${@:2}" & )
         exec "${STEAM_WATCH[@]}"
@@ -605,7 +614,7 @@ case "$MODE" in
       WINE_NO_DOCK_ICON="steam.exe;steamservice.exe" 
       WINE_DOCK_REOPEN_CMD="'$WINESTABLE' 'C:\\Program Files (x86)\\Steam\\steam.exe' steam://open/main" 
       "$WINESTABLE" "${STEAM_CMD[@]}")
-    steam_loading_interface
+    steam_loading
     if [ "$STEAM_COLD" = 1 ]; then
       ( "${STEAM_RUN[@]}" & )
       exec "${STEAM_WATCH[@]}"

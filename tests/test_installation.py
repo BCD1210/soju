@@ -109,13 +109,14 @@ class ArtifactTests(unittest.TestCase):
             self.assertEqual((target/"keep.txt").read_text(),"old installation")
             self.assertEqual(list((base/"steam-support").iterdir()),[target])
 
-    def test_startup_meter_keeps_curl_errors_and_survives_dismissal(self):
+    def test_startup_meter_keeps_curl_errors_if_the_window_crashes(self):
         meter = " 42  512M  42  215M  0  0  12.3M  0  0:00:41  0:00:17  0:00:24  12.5M"
         popen = subprocess.Popen
         def curl(args, **options):
             return popen(["/bin/bash", "-c", 'printf "header\\r%s\\rcurl: failed\\n" "$1" >&2; exit 22',
                           "_", meter], **options)
-        with patch.dict(os.environ, SOJU_STEAM_PROGRESS="1"), patch.object(subprocess, "Popen", curl), \
+        with tempfile.NamedTemporaryFile() as request, patch.dict(os.environ, SOJU_STEAM_PROGRESS=request.name), \
+             patch.object(subprocess, "Popen", curl), \
              patch.object(fetcher.sys, "stderr", io.StringIO()) as log, \
              patch.object(os, "write", side_effect=BrokenPipeError) as write:
             with self.assertRaises(subprocess.CalledProcessError) as error:
@@ -123,6 +124,24 @@ class ArtifactTests(unittest.TestCase):
             self.assertEqual(error.exception.returncode, 22)
             write.assert_called_once_with(9, ("download " + meter + "\n").encode())
             self.assertIn("curl: failed", log.getvalue())
+
+    def test_cancelling_a_download_leaves_the_current_components_alone(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp)
+            current = base / "steam-support/prebuilt"
+            current.mkdir(parents=True)
+            (current / "keep").write_text("previous")
+            request = base / "request"
+            request.write_text("cancel")
+            with patch.dict(os.environ, SOJU_STEAM_PROGRESS=str(request)), \
+                 patch.object(subprocess, "Popen") as curl:
+                transfer = curl.return_value.__enter__.return_value
+                transfer.stderr = ["   10  500M\n"]
+                with self.assertRaisesRegex(SystemExit, "cancelled"):
+                    fetcher.fetch(base, {**self.manifest(), "url": "unused"})
+                transfer.terminate.assert_called_once_with()
+            self.assertEqual((current / "keep").read_text(), "previous")
+            self.assertEqual(list(current.parent.iterdir()), [current])
 
     def test_valid_cache_is_offline_and_detects_tampering(self):
         with tempfile.TemporaryDirectory() as t:
@@ -268,7 +287,7 @@ class SteamStartupTests(unittest.TestCase):
             (scripts / name).symlink_to(ROOT / "scripts" / name)
         self.stub("scripts/steam-runtime.sh", f'source {shlex.quote(str(ROOT / "scripts/steam-runtime.sh"))}')
         self.stub("scripts/gl-app-defaults.sh", "exit 0")
-        self.env = dict(SOJU_BASE=tmp.name, HOME=tmp.name, SOJU_STEAM_WINE=str(base / "wine"),
+        self.env = dict(SOJU_BASE=tmp.name, HOME=tmp.name, TMPDIR=tmp.name, SOJU_STEAM_WINE=str(base / "wine"),
                         PATH=f"{base}:/usr/bin:/bin")
         steam = base / "steam-bottle/drive_c/Program Files (x86)/Steam/steam.exe"
         steam.parent.mkdir(parents=True)
@@ -290,6 +309,7 @@ class SteamStartupTests(unittest.TestCase):
                                  self.base / "scripts" / script, *args], env=self.env,
                                 capture_output=True, text=True, timeout=10)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertFalse(list(self.base.glob("soju-steam.*")))
         return result.stdout
 
     def test_progress_only_for_desktop_client_launches(self):
@@ -300,7 +320,25 @@ class SteamStartupTests(unittest.TestCase):
         self.env["SOJU_STEAM_STARTUP"] = str(self.base / "tools/steam-startup")
         self.assertNotIn("window ", self.launch("steam", "steam://rungameid/70", script="play.sh"))
 
-    def test_closing_progress_does_not_cancel_an_update_or_steam(self):
+    def test_explicit_cancel_allows_setup_to_finish_without_opening_steam(self):
+        (self.base / "wine/.soju-runtime").write_text("old")
+        os.mkfifo(self.base / "ack")
+        self.stub("scripts/setup-steam-games.sh", 'echo "4/5 Applying settings…" >&9\n'
+                  'read -t 5 reply < "$SOJU_BASE/ack" && echo "update finished"')
+        self.stub("tools/steam-startup", 'read stage; printf cancel; kill -TERM "$1"; echo ok > "$SOJU_BASE/ack"')
+        result = self.launch("launch", "steam")
+        self.assertIn("update finished", result)
+        self.assertNotIn("-cef-single-process", result)
+
+    def test_cancel_during_client_start_stops_only_the_launched_process(self):
+        os.mkfifo(self.base / "started")
+        self.stub("wine/bin/wine", '[[ "$1" == *steam.exe ]] || exit 0\n'
+                  'trap \'echo "client stopped"; exit 0\' TERM\n'
+                  'echo started > "$SOJU_BASE/started"\nsleep 2')
+        self.stub("tools/steam-startup", 'read state < "$SOJU_BASE/started"; printf cancel; kill -TERM "$1"')
+        self.assertIn("client stopped", self.launch("launch", "steam"))
+
+    def test_unexpected_window_exit_does_not_cancel_launch(self):
         (self.base / "wine/.soju-runtime").write_text("old")
         self.stub("scripts/setup-steam-games.sh", 'source "$SOJU_BASE/scripts/steam-runtime.sh"\n'
                   'soju_steam_progress "4/5 Applying settings…"\necho updated')

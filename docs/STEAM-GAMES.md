@@ -205,13 +205,15 @@ Artifacts land in `~/.battlenet-macos/steam-support/` and
 
 ## Runbook
 
-Opening Steam from Soju or a newly created **Steam (Windows)** shortcut shows
-a small startup window while the client is closed. After a Soju update, Wine
-components may need to be replaced before Steam can start. The bar shows
-the download percentage, then the five setup steps. Once Steam takes over,
-it shows activity until the client appears. Dismissing the window leaves
-the launch running. Reopening Steam, starting a game and running the commands
-below skip the window.
+When you open Steam from Soju or a new **Steam (Windows)** shortcut, a small
+window shows what is happening before Steam appears. If Soju needs to update
+the Steam components, the bar shows the download percentage and five setup
+steps. It switches to an activity indicator while Steam opens.
+
+Click × to cancel this launch. Soju stops a component download or discards
+staged files. If installation has started, it finishes safely and Steam stays
+closed. The window closes on its own when Steam appears. Reopening Steam,
+starting a game and using the CLI skip the window.
 
 ```bash
 scripts/create-steam-bottle.sh    # private Wine 11 + wrapper + Steam

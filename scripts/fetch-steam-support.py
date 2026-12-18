@@ -48,13 +48,17 @@ def download(url, archive):
     args = ["/usr/bin/curl", "--fail", "--location", "--proto", "=https",
             "--retry", "3", "--connect-timeout", "20", "--max-time", "900",
             url, "--output", str(archive)]
-    if os.environ.get("SOJU_STEAM_PROGRESS") != "1":
+    request = os.environ.get("SOJU_STEAM_PROGRESS")
+    if not request:
         subprocess.run(args, check=True)
         return
     # Universal newlines turn curl's carriage returns into individual readings.
-    # A dismissed window must never close curl's stderr or stop the download.
+    # A closed pipe alone is not a cancellation request.
     with subprocess.Popen(args, stderr=subprocess.PIPE, text=True, errors="replace") as curl:
         for line in curl.stderr:
+            if os.path.getsize(request):
+                curl.terminate()
+                raise SystemExit("Steam launch cancelled.")
             sys.stderr.write(line)
             if line.lstrip()[:1].isdigit():
                 try:

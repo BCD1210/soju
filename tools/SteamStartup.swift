@@ -17,11 +17,11 @@ private extension SteamWindow {
     }
 }
 
-/// A temporary, non-activating window for GUI launches. Closing it never
-/// interrupts setup or Steam. The launcher sends stages and curl meter lines.
+/// A non-activating window for desktop launches. Only the user can cancel.
 private struct StartupView: View {
     let icon: NSImage?
     @ObservedObject var progress: StartupProgress
+    let cancel: () -> Void
 
     var body: some View {
         VStack(spacing: 18) {
@@ -50,11 +50,11 @@ private struct StartupView: View {
                                            Color(red: 0.09, green: 0.11, blue: 0.15)],
                                    startPoint: .topLeading, endPoint: .bottomTrailing))
         .overlay(alignment: .topTrailing) {
-            Button { NSApp.terminate(nil) } label: {
+            Button(action: cancel) {
                 Image(systemName: "xmark").frame(width: 28, height: 28).contentShape(Rectangle())
             }
             .buttonStyle(.plain).foregroundStyle(.secondary).padding(6)
-            .help("Hide this window and keep opening Steam").accessibilityLabel("Hide startup window")
+            .help("Cancel Steam launch").accessibilityLabel("Cancel Steam launch")
         }
         .preferredColorScheme(.dark)
     }
@@ -94,7 +94,8 @@ private struct StartupView: View {
 @main struct SteamStartup {
     @MainActor static func main() {
         guard CommandLine.arguments.count == 2, let launcher = pid_t(CommandLine.arguments[1]),
-              getppid() == launcher, let prefix = ProcessInfo.processInfo.environment["WINEPREFIX"] else { return }
+              launcher > 1, getppid() == launcher,
+              let prefix = ProcessInfo.processInfo.environment["WINEPREFIX"] else { return }
         let directory = URL(fileURLWithPath: prefix).appendingPathComponent("drive_c/Program Files (x86)/Steam")
         let steam = SteamWindow(directory: directory)
         guard steam.helpers.isEmpty else { return }
@@ -102,7 +103,13 @@ private struct StartupView: View {
         app.setActivationPolicy(.prohibited)
         let progress = StartupProgress()
         let icon = NSImage(contentsOf: directory.appendingPathComponent("public/steam_tray_posix.png"))
-        let content = NSHostingView(rootView: StartupView(icon: icon, progress: progress))
+        let content = NSHostingView(rootView: StartupView(icon: icon, progress: progress) {
+            if !steam.isVisible && getppid() == launcher {
+                FileHandle.standardOutput.write(Data("cancel".utf8))
+                kill(launcher, SIGTERM)
+            }
+            DispatchQueue.main.async { NSApp.terminate(nil) }
+        })
         content.safeAreaRegions = []
         let panel = NSPanel(contentRect: NSRect(origin: .zero, size: content.fittingSize),
                             styleMask: [.nonactivatingPanel, .titled, .fullSizeContentView],
