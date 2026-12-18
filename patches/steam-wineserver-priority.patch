@@ -1,0 +1,20 @@
+Reapply pending priorities once the macOS task port is available.
+
+Wine 11.0 (db11d0fe6a169c457e23d007e20404643d067aa8, LGPL-2.1-or-later)
+returns from init_process_tracing as soon as the receive queue is empty.
+Leave the loop instead so the existing set_process_base_priority runs.
+Rémi Bernon's later receive loop also reaches that call.
+https://github.com/wine-mirror/wine/commit/e518e4a5f70ccd70afa1e81aaf9c638c5c9dc724
+
+diff --git a/server/mach.c b/server/mach.c
+--- a/server/mach.c
++++ b/server/mach.c
+@@ -134,7 +134,7 @@ void init_process_tracing( struct process *process )
+         {
+             if (ret != MACH_RCV_TIMED_OUT && debug_level)
+                 fprintf( stderr, "warning: mach port receive failed with %x\n", ret );
+-            return;
++            break;
+         }
+
+         /* if anything in the message is invalid, ignore it */

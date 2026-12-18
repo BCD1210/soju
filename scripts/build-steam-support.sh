@@ -49,6 +49,7 @@ apply_once wine "$ROOT/patches/opengl32-wow64-batch.patch"
 # Prefix init crash when getaddrinfo() returns a NULL ai_canonname (Wine 11.1 fix, #285).
 apply_once wine "$ROOT/patches/wineboot-null-canonname.patch"
 apply_once wine "$ROOT/patches/steam-mouse-in-pointer.patch"
+apply_once wine "$ROOT/patches/steam-wineserver-priority.patch"
 apply_once dxmt "$ROOT/patches/steam-dxmt-build.patch"
 apply_once dxmt "$ROOT/patches/dxmt-max-tess-factor.patch"
 apply_once dxmt "$ROOT/patches/dxmt-nonfatal-pure-virtual.patch"
@@ -105,6 +106,25 @@ FREETYPE=$(brew --prefix --installed freetype)
 arch -x86_64 make -j"$JOBS" dlls/win32u/win32u.so
 cd "$BUILD"
 mkdir -p output/dxmt-x64 output/licenses
+# Build the server against the same libinotify as the pinned Steam runtime.
+# A separate configure keeps directory notifications even with a cached DLL build.
+SOJU_BASE="$BUILD" python3 "$ROOT/scripts/fetch-steam-wine.py"
+mkdir -p wine/build-server
+(
+  cd wine/build-server
+  export MACOSX_DEPLOYMENT_TARGET=14.0
+  [ -f Makefile ] || arch -x86_64 ../configure --enable-win64 --disable-tests --without-freetype \
+    --without-x --with-inotify --without-vulkan --without-gstreamer --without-ffmpeg --without-sane \
+    CC='clang -arch x86_64' CXX='clang++ -arch x86_64' \
+    CFLAGS='-fvisibility=default -O2 -Wno-error -mmacosx-version-min=14.0 -arch x86_64' \
+    CPPFLAGS="-I$ROOT/third_party/libinotify-kqueue" \
+    LDFLAGS="-arch x86_64 -L$BUILD/steam-wine/lib -Wl,-rpath,@executable_path/../lib -Wl,-headerpad_max_install_names"
+  arch -x86_64 make -j"$JOBS" server/wineserver
+)
+strip -x -o output/wineserver wine/build-server/server/wineserver
+install_name_tool -change libinotify.dylib @rpath/libinotify.0.dylib output/wineserver
+otool -L output/wineserver | grep -F '@rpath/libinotify.0.dylib'
+codesign --force --sign - --identifier org.winehq.wineserver --timestamp=none output/wineserver
 for dll in d3d11 dxgi d3d10core winemetal; do
   f=$(find dxmt/build -name "$dll.dll" -type f | head -1)
   [ -n "$f" ]; cp "$f" "output/dxmt-x64/$dll.dll"

@@ -57,6 +57,15 @@ The build also stages `win32u-patched.so` with Wine's mouse-to-pointer support
 (`patches/steam-mouse-in-pointer.patch`, LGPL-2.1-or-later). It uses the runtime's
 FreeType and MoltenVK. Setup installs it only when the support manifest lists it.
 
+The patched Wine 11.0 server reapplies thread priorities once the macOS task
+port is available (`patches/steam-wineserver-priority.patch`, LGPL-2.1-or-later).
+The build uses the header in `third_party/libinotify-kqueue` and links against
+the runtime that `scripts/fetch-steam-wine.py` downloads into the build directory
+from `resources/steam-wine.json`. Include all three in the source release.
+Setup installs `wineserver` only when the support manifest lists it and the
+private runtime matches the Wine pin. Reverting to a support package without
+the server restores the original executable.
+
 The script pins Meson 1.10.2, builds x86_64 LLVM with zstd disabled, applies the
 published patches, and stages binaries without touching installed Wine or games.
 The source release includes exact DXMT, Wine, LLVM and DirectX-header snapshots,

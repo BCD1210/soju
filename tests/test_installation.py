@@ -296,6 +296,44 @@ class SupportManifestTests(unittest.TestCase):
                     env={**os.environ, "SUP": tmp, "WLIB": tmp, "HAS_WIN32U": enabled})
                 self.assertEqual(dll.read_text(), expected)
 
+    def test_steam_server_requires_pinned_support_and_matching_wine(self):
+        build = (ROOT/"scripts/build-steam-support.sh").read_text()
+        self.assertIn('apply_once wine "$ROOT/patches/steam-wineserver-priority.patch"', build)
+        self.assertIn('output/wineserver wine/build-server/server/wineserver', build)
+        self.assertIn('@rpath/libinotify.0.dylib', build)
+        setup = (ROOT/"scripts/setup-steam-games.sh").read_text()
+        self.assertIn("'wineserver' in m['files']", setup)
+        start = setup.index('\nSERVER=')
+        install = setup[start:setup.index("\nfi", start) + 3]
+        with tempfile.TemporaryDirectory() as tmp:
+            app = Path(tmp)/"steam-runtime"
+            server = app/"bin/wineserver"
+            server.parent.mkdir(parents=True)
+            server.write_text("stock")
+            server.chmod(0o755)
+            payload = Path(tmp)/"wineserver"
+            payload.write_text('#!/bin/sh\ntest "$1" = --version\n')
+            payload.chmod(0o600)  # The verified archive extracts as data.
+            env = dict(os.environ, WAPP=str(app), SOURCE=str(app), TARGET=str(app), SUP=tmp,
+                       SOJU_STEAM_WINE="", SERVER_WINE_SHA="pin")
+
+            def stage(expected, **overrides):
+                subprocess.run(["/bin/bash", "-eu", "-c", install], check=True, env={**env, **overrides})
+                self.assertEqual(server.read_text(), expected)
+                self.assertTrue(os.access(server, os.X_OK))
+
+            stage("stock")  # Legacy installation without a marker.
+            (app/".soju-wine").write_text("pin\n")
+            stage("stock", SERVER_WINE_SHA="-")
+            stage("stock", SERVER_WINE_SHA="other")
+            stage("stock", SOJU_STEAM_WINE=str(app))
+            stage(payload.read_text())
+            inode = server.stat().st_ino
+            stage(payload.read_text())  # A repair can reuse the translated executable.
+            self.assertEqual(server.stat().st_ino, inode)
+            stage("stock", SERVER_WINE_SHA="-")
+            self.assertFalse((app/"bin/wineserver.vanilla").exists())
+
     def test_goldsrc_32bit_fixes_are_built_and_installed(self):
         # #153: Counter-Strike 1.6 crashed reading 0x4ecd in wow64 32-bit code and stayed black in fullscreen.
         script = (ROOT/"scripts/build-steam-support.sh").read_text()
