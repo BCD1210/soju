@@ -10,8 +10,13 @@
 # A value that is already there, an empty one included, is kept: that is how to turn this off.
 set -u
 WINE="${1:?path to wine}"
+source "$(dirname "${BASH_SOURCE[0]}")/steam-runtime.sh"
 for APP in hl.exe svencoop.exe; do
   KEY="HKCU\\Software\\Wine\\AppDefaults\\$APP\\OpenGL"
-  "$WINE" reg query "$KEY" /v DisabledExtensions >/dev/null 2>&1 ||
-    "$WINE" reg add "$KEY" /v DisabledExtensions /t REG_SZ /d GL_ARB_multitexture /f >/dev/null 2>&1 || true
+  soju_steam_registry_matches "$KEY" DisabledExtensions present && continue
+  (
+    "$WINE" reg query "$KEY" /v DisabledExtensions >/dev/null 2>&1 ||
+      "$WINE" reg add "$KEY" /v DisabledExtensions /t REG_SZ /d GL_ARB_multitexture /f >/dev/null 2>&1 || true
+  ) &
 done
+wait

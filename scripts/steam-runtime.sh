@@ -31,3 +31,21 @@ soju_ensure_steam_runtime() {
   STEAM_WINE_ROOT="$SOJU_STEAM_BASE/steam-wine"
   soju_steam_runtime_ready || { echo "Steam Wine runtime validation failed." >&2; return 1; }
 }
+
+# Wine names the socket directory after the resolved prefix's device and inode.
+prefix_server_dir() {
+  /usr/bin/stat -L -f "/tmp/.wine-$(id -u)/server-%Xd-%Xi" "$WINEPREFIX" 2>/dev/null
+}
+
+soju_steam_prefix_idle() {
+  local srv
+  srv="$(prefix_server_dir)" || return 1
+  [ -n "$srv" ] && [ ! -S "$srv/socket" ]
+}
+
+# A running wineserver owns the registry and may not have flushed it to disk.
+# When idle, avoid starting Wine just to reapply settings already in user.reg.
+soju_steam_registry_matches() {
+  soju_steam_prefix_idle || return 1
+  /usr/bin/python3 "$(dirname "${BASH_SOURCE[0]}")/steam-registry.py" "$WINEPREFIX/user.reg" "$@"
+}

@@ -270,7 +270,7 @@ class SupportManifestTests(unittest.TestCase):
         for out in ("output/winecoreaudio-patched.so", "output/mmdevapi-x64.dll"):
             self.assertIn(out, script)
         setup = (ROOT/"scripts/setup-steam-games.sh").read_text()
-        self.assertIn('"$SUP/winecoreaudio-patched.so" "$WLIB/x86_64-unix/winecoreaudio.so"', setup)
+        self.assertIn('install_native "$SUP/winecoreaudio-patched.so" "$WLIB/x86_64-unix/winecoreaudio.so"', setup)
         self.assertIn('"$SUP/mmdevapi-x64.dll" "$WLIB/x86_64-windows/mmdevapi.dll"', setup)
         files = json.loads((ROOT/"resources/steam-support.json").read_text())["files"]
         self.assertIn("winecoreaudio-patched.so", files)
@@ -321,7 +321,8 @@ class SupportManifestTests(unittest.TestCase):
         setup = (ROOT/"scripts/setup-steam-games.sh").read_text()
         # Both halves or neither, and never rewritten in place.
         self.assertIn('if [ -f "$SUP/opengl32-i386.dll" ] && [ -f "$SUP/opengl32-unix.so" ]; then', setup)
-        self.assertIn('rm -f "$WLIB/i386-windows/opengl32.dll" "$WLIB/x86_64-unix/opengl32.so"', setup)
+        self.assertIn('rm -f "$WLIB/i386-windows/opengl32.dll"', setup)
+        self.assertIn('install_native "$SUP/opengl32-unix.so" "$WLIB/x86_64-unix/opengl32.so"', setup)
         self.assertIn('bash "$ROOT/scripts/gl-app-defaults.sh" "$WINE"', setup)
         defaults = (ROOT/"scripts/gl-app-defaults.sh").read_text()
         self.assertIn("for APP in hl.exe svencoop.exe; do", defaults)

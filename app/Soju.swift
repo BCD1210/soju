@@ -222,6 +222,7 @@ struct SojuLogo: View {
     }
     private var operation: Process?
     private var launches: [Launcher: Process] = [:]
+    private var steamShow: Process?
     private var logReader: FileHandle?
     private var poller: Timer?
     var version: String { Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "dev" }
@@ -264,11 +265,13 @@ struct SojuLogo: View {
             FileManager.default.fileExists(atPath: base.appendingPathComponent($0.executable).path)
         })
         steamGPTK = FileManager.default.fileExists(atPath: base.appendingPathComponent("steam-gptk").path)
-            && FileManager.default.fileExists(atPath: base.appendingPathComponent(
-                "steam-gptk-bottle/drive_c/Program Files (x86)/Steam/steam.exe").path)
+            && FileManager.default.fileExists(atPath: steamGPTKClient.path)
     }
     /// soju steam-gptk: Steam and its games on Apple GPTK (scripts/steam-gptk.sh).
     @Published var steamGPTK = false
+    private var steamGPTKClient: URL {
+        base.appendingPathComponent("steam-gptk-bottle/drive_c/Program Files (x86)/Steam/steam.exe")
+    }
 
     func task(_ args: [String], logName: String, environment extra: [String: String] = [:]) throws -> (Process, URL) {
         let dir = base.appendingPathComponent("logs")
@@ -409,13 +412,32 @@ struct SojuLogo: View {
     }
 
 
+    // Steam restores its tray window, but macOS can leave it behind Soju.
+    private func activateSteamWindow() {
+        let client = steamGPTK ? steamGPTKClient : base.appendingPathComponent(Launcher.steam.executable)
+        let helpers = SteamWindow(directory: client.deletingLastPathComponent()).helpers
+        if helpers.count == 1 {
+            NSApp.yieldActivation(to: helpers[0])
+            helpers[0].activate(from: .current, options: [.activateAllWindows])
+        }
+    }
+
     func launch(_ launcher: Launcher) {
         guard launcher.opensAWindow else { requestedPage = "accounts"; return }
-        guard !launching.contains(launcher), !busy else { return }
+        guard !busy else { return }
+        if launcher == .steam { activateSteamWindow() }
         do {
+            if let client = launches[launcher] {
+                // A short Show request must not replace the original process
+                // or its log, even when Steam exits between the two clicks.
+                guard launcher == .steam, client.isRunning, steamShow?.isRunning != true else { return }
+                let (request, _) = try task(["show-steam"], logName: "desktop-steam-show")
+                try request.run()
+                steamShow = request
+                return
+            }
             let (p, url) = try task(["launch", launcher.rawValue], logName: "desktop-" + launcher.rawValue)
             let opening = "Opening " + launcher.title + "…"
-            launching.insert(launcher); launches[launcher] = p
             p.terminationHandler = { [weak self] process in
                 DispatchQueue.main.async {
                     guard let self else { return }
@@ -430,6 +452,7 @@ struct SojuLogo: View {
                 }
             }
             try p.run()
+            launching.insert(launcher); launches[launcher] = p
             failed = false; activity = opening
             // Launchers stay open for hours: clear the transient "Opening…" status once started.
             DispatchQueue.main.asyncAfter(deadline: .now() + 8) { [weak self, weak p] in
@@ -437,7 +460,6 @@ struct SojuLogo: View {
                 if !self.busy && self.activity == opening { self.activity = "Ready." }
             }
         } catch {
-            launching.remove(launcher); launches.removeValue(forKey: launcher)
             failed = true; activity = "Could not open " + launcher.title
             log = error.localizedDescription
         }

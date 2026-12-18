@@ -109,9 +109,17 @@ class SteamWineTests(unittest.TestCase):
             self.assertEqual(select("/custom/wine"), "/custom/wine")
 
 class SteamFirstLaunchTests(unittest.TestCase):
+    def prepare_renderer(self, runtime, prefix, *, dxgi=True):
+        (runtime / ".soju-runtime").touch()
+        (prefix / ".soju-steam-games").touch()
+        if dxgi:
+            dll = prefix / "drive_c/windows/system32/dxgi.dll"
+            dll.parent.mkdir(parents=True)
+            dll.touch()
+
     def test_first_launch_downloads_client_and_existing_client_keeps_wrapper(self):
-        for installed in (False, True):
-            with self.subTest(installed=installed), tempfile.TemporaryDirectory() as tmp:
+        for installed, gpu in ((False, None), (True, None), (True, "unset"), (True, "native"), (True, "builtin")):
+            with self.subTest(installed=installed, gpu=gpu), tempfile.TemporaryDirectory() as tmp:
                 base = Path(tmp)
                 prefix = base / "steam-bottle"
                 steam = prefix / "drive_c/Program Files (x86)/Steam"
@@ -119,8 +127,21 @@ class SteamFirstLaunchTests(unittest.TestCase):
                 (steam / "steam.exe").touch()
                 if installed:
                     (steam / "steamui.dll").touch()
+                    (prefix / "user.reg").write_text(r'''WINE REGISTRY Version 2
+[Software\\Microsoft\\Windows\\CurrentVersion\\Run] 1700000000
+"Other"="background.exe"
+[Software\\Wine\\AppDefaults\\steam.exe\\DllOverrides]
+"winecoreaudio.drv"="builtin"
+''')
                 runtime = base / "wine"
                 (runtime / "bin").mkdir(parents=True)
+                if gpu is not None:
+                    self.prepare_renderer(runtime, prefix)
+                if gpu in ("native", "builtin"):
+                    with (prefix / "user.reg").open("a") as file:
+                        file.write(rf'''[Software\\Wine\\AppDefaults\\steamsysinfo.exe\\DllOverrides]
+"dxgi"="{gpu}"
+''')
                 log = base / "args"
                 binary = runtime / "bin/wine"
                 binary.write_text('#!/bin/bash\nprintf "%s\\n" "$@" >> "$SOJU_TEST_ARGS"\n')
@@ -140,12 +161,15 @@ class SteamFirstLaunchTests(unittest.TestCase):
                 self.assertEqual(result.returncode, 0, result.stderr)
                 args = log.read_text().splitlines()
                 self.assertEqual("-noverifyfiles" in args, installed)
+                self.assertEqual("reg" in args, not installed or gpu == "unset")
+                self.assertEqual(any("steamsysinfo.exe" in arg for arg in args), gpu == "unset")
                 self.assertIn("-cef-single-process", args)
 
-    def test_steam_client_audio_is_disabled_once_and_user_choice_is_kept(self):
+    def test_steam_client_defaults_preserve_user_choices_and_require_prepared_dxgi(self):
         key = "HKCU\\Software\\Wine\\AppDefaults\\steam.exe\\DllOverrides"
-        for present in (False, True):
-            with self.subTest(present=present), tempfile.TemporaryDirectory() as tmp:
+        gpu = r"HKCU\Software\Wine\AppDefaults\steamsysinfo.exe\DllOverrides"
+        for present, prepared in ((False, False), (False, True), (True, True)):
+            with self.subTest(present=present, prepared=prepared), tempfile.TemporaryDirectory() as tmp:
                 base = Path(tmp)
                 prefix = base / "steam-bottle"
                 steam = prefix / "drive_c/Program Files (x86)/Steam"
@@ -153,6 +177,7 @@ class SteamFirstLaunchTests(unittest.TestCase):
                 (steam / "steam.exe").touch()
                 runtime = base / "wine"
                 (runtime / "bin").mkdir(parents=True)
+                self.prepare_renderer(runtime, prefix, dxgi=prepared)
                 log = base / "calls"
                 binary = runtime / "bin/wine"
                 # reg query fails while the value is absent, as reg.exe does.
@@ -174,12 +199,15 @@ class SteamFirstLaunchTests(unittest.TestCase):
                                         env=env, capture_output=True, text=True)
                 self.assertEqual(result.returncode, 0, result.stderr)
                 calls = log.read_text().splitlines()
-                adds = [c for c in calls if c.startswith("reg add " + key)]
+                adds = [c for c in calls if c.startswith("reg add ")]
+                self.assertIn(r"reg delete HKCU\Software\Microsoft\Windows\CurrentVersion\Run /v Steam /f", calls)
                 self.assertIn("reg query " + key + " /v winecoreaudio.drv", calls)
-                if present:
-                    self.assertEqual(adds, [])
-                else:
-                    self.assertEqual(adds, ["reg add " + key + " /v winecoreaudio.drv /t REG_SZ /d disabled /f"])
+                self.assertEqual("reg query " + gpu + " /v dxgi" in calls, prepared)
+                expected = ["reg add " + key + " /v winecoreaudio.drv /t REG_SZ /d disabled /f"]
+                if prepared:
+                    expected.append("reg add " + gpu + " /v dxgi /t REG_SZ /d native /f")
+                # The two independent defaults can finish in either order. Both must precede Steam.
+                self.assertCountEqual(adds, [] if present else expected)
                 launch = [i for i, c in enumerate(calls) if "steam.exe -no-cef-sandbox" in c]
                 self.assertTrue(launch and all(calls.index(a) < launch[0] for a in adds))
 

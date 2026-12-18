@@ -19,7 +19,7 @@ ROOT = Path(__file__).resolve().parents[1]
 DLLS = ("d3d11", "d3d10core", "dxgi", "winemetal")
 FILES = ("d3d11.dll", "d3d10core.dll")
 RESERVED = {"steam.exe", "steamwebhelper.exe", "steamwebhelper_real.exe",
-            "steamservice.exe", "wineboot.exe", "explorer.exe", "services.exe"}
+            "steamservice.exe", "steamsysinfo.exe", "wineboot.exe", "explorer.exe", "services.exe"}
 spec = importlib.util.spec_from_file_location("steam_session", ROOT / "scripts/steam-session.py")
 session = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(session)

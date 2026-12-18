@@ -55,6 +55,33 @@ elif [[ "$MODE" =~ ^(ea|rockstar|ubisoft)(-kill)?$ ]]; then
 else
   export WINEPREFIX="${WINEPREFIX:-${SOJU_BASE:-$HOME/.battlenet-macos}/bottle}"
 fi
+
+# Reuse Steam before touching the input source, client files or game profiles.
+# The socket belongs to this bottle. -ifrunning covers Steam exiting in between.
+show_running_steam() (
+  [ -f "$WINEPREFIX/drive_c/Program Files (x86)/Steam/steam.exe" ] || exit 1
+  server_dir=$(prefix_server_dir) && [ -S "$server_dir/socket" ] || exit 1
+  pgrep -if '^C:\\Program Files \(x86\)\\Steam\\steam\.exe( |$)' >/dev/null 2>&1 || exit 1
+  engine="$STEAM_WINE_ROOT"
+  if [ "${SOJU_STEAM_GPTK:-0}" = 1 ]; then
+    # A Rockstar game may have started Steam on the launcher engine.
+    IFS= read -r engine < "$WINEPREFIX/.soju-steam-engine" || exit 1
+    case "$engine" in
+      "${SOJU_STEAM_GPTK_ENGINE:-$SOJU_STEAM_BASE/cx26-engine-steam}"|"${SOJU_LAUNCHER_ENGINE:-$SOJU_STEAM_BASE/cx26-engine-launchers}") ;;
+      *) exit 1 ;;
+    esac
+    export WINEMSYNC=1 DYLD_FALLBACK_LIBRARY_PATH="$engine/lib:/usr/lib"
+  fi
+  [ -x "$engine/bin/wine" ] || exit 1
+  WINEDEBUG=-all WINE_NO_DOCK_ICON="steam.exe;steamservice.exe" \
+    "$engine/bin/wine" 'C:\Program Files (x86)\Steam\steam.exe' -ifrunning steam://open/main
+)
+# Show must never start a second client. Only a plain Open can fall through
+# to a cold launch. Game requests and other Steam arguments keep their path.
+if [[ "$MODE" == steam-show || ( "$MODE" == steam && $# == 1 ) ]]; then
+  show_running_steam && exit 0
+  [ "$MODE" != steam-show ] || exit 1
+fi
 # Unreal Engine games that ran here before start without the "Known issues with graphics driver" window
 # that otherwise holds them at start (scripts/ue_driver_warning.py).
 case "$MODE" in *-kill|kill|controllers) ;; *) python3 "$(dirname "${BASH_SOURCE[0]}")/ue_driver_warning.py" "$WINEPREFIX" >/dev/null 2>&1 || true ;; esac
@@ -146,7 +173,7 @@ case "$MODE" in *-kill) ;; *) python3 "$(dirname "${BASH_SOURCE[0]}")/soju-input
 case "$MODE" in *-kill|controllers) ;; *)
   if [ "${SOJU_COMMAND_IS_CTRL:-1}" = 1 ] && [ -f "$WINEPREFIX/user.reg" ] \
      && ! grep -q 'LeftCommandIsCtrl' "$WINEPREFIX/user.reg"; then
-    srv="$(/usr/bin/stat -L -f "/tmp/.wine-$(id -u)/server-%Xd-%Xi" "$WINEPREFIX" 2>/dev/null || true)"
+    srv="$(prefix_server_dir || true)"
     if [ -z "$srv" ] || [ ! -S "$srv/socket" ]; then
       printf '\n[Software\\\\Wine\\\\Mac Driver]\n"LeftCommandIsCtrl"="y"\n"RightCommandIsCtrl"="y"\n"LeftOptionIsAlt"="y"\n"RightOptionIsAlt"="y"\n' >> "$WINEPREFIX/user.reg"
     fi
@@ -195,7 +222,7 @@ case "$MODE" in
     if [ -f "$WINEPREFIX/system.reg" ] && ! grep -qi 'Services\\\\winebus\\\\Devices\\\\054C' "$WINEPREFIX/system.reg"; then
       # wine names the server socket directory after the prefix; the socket
       # exists exactly while a wineserver for this prefix is up.
-      srv="$(/usr/bin/stat -L -f "/tmp/.wine-$(id -u)/server-%Xd-%Xi" "$WINEPREFIX" 2>/dev/null || true)"
+      srv="$(prefix_server_dir || true)"
       if [ -n "$srv" ] && [ -S "$srv/socket" ]; then
         "$ENGINE/bin/wine" reg add 'HKLM\System\CurrentControlSet\Services\WineBus\Devices\054C' /v Hidraw /t REG_DWORD /d 0 /f >/dev/null 2>&1 || true
       else
@@ -478,13 +505,18 @@ case "$MODE" in
     # starts, so an app update brings its components without Update components.
     # steam-session.py idle looks at running wineservers themselves (the reaper's command line names the
     # server path too, so pgrep -f on it is never empty while the reaper runs).
-    if [ -f "$STEAM_WINE_ROOT/.soju-runtime" ] && \
-       python3 "$(dirname "${BASH_SOURCE[0]}")/steam-session.py" idle "$STEAM_WINE_ROOT" >/dev/null 2>&1; then
+    STEAM_UPDATED=0
+    if [ -f "$STEAM_WINE_ROOT/.soju-runtime" ]; then
       want=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["version"])' \
         "$(dirname "${BASH_SOURCE[0]}")/../resources/steam-support.json" 2>/dev/null || true)
-      if [ -n "$want" ] && [ "$(cat "$STEAM_WINE_ROOT/.soju-runtime")" != "$want" ]; then
+      if [ -n "$want" ] && [ "$(cat "$STEAM_WINE_ROOT/.soju-runtime")" != "$want" ] && \
+         python3 "$(dirname "${BASH_SOURCE[0]}")/steam-session.py" idle "$STEAM_WINE_ROOT" >/dev/null 2>&1; then
         echo "Updating Steam components to $want"
-        bash "$(dirname "${BASH_SOURCE[0]}")/setup-steam-games.sh" || echo "soju: Steam component update failed; Steam starts with the previous ones" >&2
+        if bash "$(dirname "${BASH_SOURCE[0]}")/setup-steam-games.sh" --launch; then
+          STEAM_UPDATED=1
+        else
+          echo "soju: Steam component update failed; Steam starts with the previous ones" >&2
+        fi
       fi
     fi
     # Vulkan games through MoltenVK: compile shaders on every core and keep their source compressed
@@ -492,14 +524,15 @@ case "$MODE" in
     export MVK_CONFIG_SHOULD_MAXIMIZE_CONCURRENT_COMPILATION=1 MVK_CONFIG_SHADER_COMPRESSION_ALGORITHM=1
     # Repair a bootstrap-only installation before deploying the CEF wrapper.
     python3 "$(dirname "${BASH_SOURCE[0]}")/bootstrap-steam.py" "$WINESTABLE"
-    # Known DXVK games (resources/steam-profiles.json) get DXVK once, before Steam
-    # starts; the renderer switch refuses while this bottle is running anyway.
-    pgrep -f "$WINESTABLE_SERVER" >/dev/null 2>&1 || \
+    # Wine can report lib/wine/../../bin/wineserver, so a path search alone
+    # misses a live bottle. Recheck after applying DXVK profiles, which can
+    # download files, before changing launch options in Steam's config.
+    if soju_steam_prefix_idle && ! pgrep -f "$WINESTABLE_SERVER" >/dev/null 2>&1; then
       python3 "$(dirname "${BASH_SOURCE[0]}")/steam-profiles.py" apply || true
-    # Launch options known games need (resources/steam-launch-options.json): only while Steam is closed,
-    # since Steam writes its config back when it quits.
-    pgrep -f "$WINESTABLE_SERVER" >/dev/null 2>&1 || \
+    fi
+    if soju_steam_prefix_idle && ! pgrep -f "$WINESTABLE_SERVER" >/dev/null 2>&1; then
       python3 "$(dirname "${BASH_SOURCE[0]}")/steam-profiles.py" options || true
+    fi
     # NW.js games (RPG Maker MV/MZ) need --in-process-gpu or their window stays empty;
     # Steam restores package.json on updates, so check every launch.
     python3 "$(dirname "${BASH_SOURCE[0]}")/steam-profiles.py" nwjs || true
@@ -536,24 +569,51 @@ case "$MODE" in
       STEAM_ENV+=(DYLD_FALLBACK_LIBRARY_PATH="$GST/lib:/usr/lib" GST_PLUGIN_SYSTEM_PATH_1_0="$GST/lib/gstreamer-1.0"
                   GST_PLUGIN_SCANNER_1_0="$GST/libexec/gstreamer-1.0/gst-plugin-scanner" GST_REGISTRY_1_0="$GST/registry.x86_64.bin")
     fi
-    # 4) Drop Steam's autostart entry. Steam adds itself to the prefix's Run key
-    #    with -silent, so it comes back invisibly whenever anything boots this
-    #    prefix. Steam re-adds it on update, so scrub it every launch.
-    "${STEAM_ENV[@]}" "$WINESTABLE" reg delete 'HKCU\Software\Microsoft\Windows\CurrentVersion\Run' \
-      /v Steam /f >/dev/null 2>&1 || true
-    # 5) Keep steam.exe away from Core Audio (#55). Wine 11.0's winmm builds its
-    #    device list by asking every device about 20 PCM formats, and each ask
-    #    opens a Core Audio unit on that device. Steam does this from its main
-    #    loop (mixerOpen), so a slow device stalls the client before its login
-    #    window: 0.1 s with two outputs, 0.7-1.7 s once microphones are present,
-    #    and past Steam's 15 s stall check on one reported Mac. Wine 11.5 dropped
-    #    the probe (c3a1bc8613). Only steam.exe is affected: games, and the
-    #    webhelper that plays store videos, keep their sound. Added only when
-    #    absent, so setting the value to "builtin" gives Steam its audio back.
+    STEAM_RUN_KEY='HKCU\Software\Microsoft\Windows\CurrentVersion\Run'
     STEAM_AUDIO_KEY='HKCU\Software\Wine\AppDefaults\steam.exe\DllOverrides'
-    "${STEAM_ENV[@]}" "$WINESTABLE" reg query "$STEAM_AUDIO_KEY" /v winecoreaudio.drv >/dev/null 2>&1 ||
-      "${STEAM_ENV[@]}" "$WINESTABLE" reg add "$STEAM_AUDIO_KEY" /v winecoreaudio.drv /t REG_SZ /d disabled /f \
-        >/dev/null 2>&1 || true
+    STEAM_CHECKS=("$STEAM_RUN_KEY" Steam absent "$STEAM_AUDIO_KEY" winecoreaudio.drv present)
+    # Steam waits for steamsysinfo.exe before login. Use the client's vanilla
+    # DXGI for its GPU query so a fresh DXMT install needn't load winemetal.so
+    # until a game needs it. Only prepared bottles have that copy of DXGI.
+    STEAM_SYSINFO_KEY=
+    if [ -f "$STEAM_WINE_ROOT/.soju-runtime" ] && [ -f "$WINEPREFIX/.soju-steam-games" ] && \
+       [ -f "$WINEPREFIX/drive_c/windows/system32/dxgi.dll" ]; then
+      STEAM_SYSINFO_KEY='HKCU\Software\Wine\AppDefaults\steamsysinfo.exe\DllOverrides'
+      STEAM_CHECKS+=("$STEAM_SYSINFO_KEY" dxgi present)
+    fi
+    # Wait for the independent defaults before starting Steam. Keep the wait local to these jobs.
+    (
+      if ! soju_steam_registry_matches "${STEAM_CHECKS[@]}"; then
+        # 4) Drop Steam's autostart entry. Steam adds itself to the prefix's Run key
+        #    with -silent, so it comes back invisibly whenever anything boots this
+        #    prefix. Steam can re-add it on update, so check every launch.
+        "${STEAM_ENV[@]}" "$WINESTABLE" reg delete "$STEAM_RUN_KEY" \
+          /v Steam /f >/dev/null 2>&1 || true
+        steam_default_override() {
+          "${STEAM_ENV[@]}" "$WINESTABLE" reg query "$1" /v "$2" >/dev/null 2>&1 ||
+            "${STEAM_ENV[@]}" "$WINESTABLE" reg add "$1" /v "$2" /t REG_SZ /d "$3" /f >/dev/null 2>&1 || true
+        }
+        # 5) Keep steam.exe away from Core Audio (#55). Wine 11.0's winmm builds its
+        #    device list by asking every device about 20 PCM formats, and each ask
+        #    opens a Core Audio unit on that device. Steam does this from its main
+        #    loop (mixerOpen), so a slow device stalls the client before its login
+        #    window: 0.1 s with two outputs, 0.7-1.7 s once microphones are present,
+        #    and past Steam's 15 s stall check on one reported Mac. Wine 11.5 dropped
+        #    the probe (c3a1bc8613). Only steam.exe is affected: games, and the
+        #    webhelper that plays store videos, keep their sound. Added only when
+        #    absent, so setting the value to "builtin" gives Steam its audio back.
+        steam_default_override "$STEAM_AUDIO_KEY" winecoreaudio.drv disabled &
+        if [ -n "$STEAM_SYSINFO_KEY" ]; then
+          steam_default_override "$STEAM_SYSINFO_KEY" dxgi native &
+        fi
+      fi
+      # Use the client's Wine session for GoldSrc defaults on automatic updates.
+      # Opening Wine earlier would also make the profile checks above see a busy bottle.
+      if [ "$STEAM_UPDATED" = 1 ]; then
+        "${STEAM_ENV[@]}" bash "$(dirname "${BASH_SOURCE[0]}")/gl-app-defaults.sh" "$WINESTABLE"
+      fi
+      wait
+    )
     # 6) Virtual desktop: this macdrv (gcenx wine 11) ignores virtual desktops,
     #    so it is off by default. The single Dock icon is handled by
     #    WINE_NO_DOCK_ICON (winemac patch) instead.

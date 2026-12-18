@@ -49,8 +49,15 @@ print(int('win32u-patched.so' in m['files']))
 PYVERSION
 )
 python3 "$ROOT/scripts/fetch-steam-support.py"
-# Voice lines in Windows Media Audio need GStreamer (#94); a failed download only costs those voices.
-python3 "$ROOT/scripts/fetch-gstreamer.py" >/dev/null || echo "GStreamer could not be downloaded; Steam games with WMA voices stay silent until soju update retries"
+# GStreamer installs into its own directory. Prepare it alongside Wine, but wait
+# before publishing the runtime so the very first launch gets the plugins (#94).
+python3 "$ROOT/scripts/fetch-gstreamer.py" >/dev/null &
+gst_pid=$!
+finish_gstreamer(){
+  wait "$gst_pid" || echo "GStreamer could not be downloaded; Steam games with WMA voices stay silent until soju update retries"
+  gst_pid=
+}
+trap finish_gstreamer EXIT
 B="$WINEPREFIX/drive_c/windows"
 [ -d "$B/system32" ] || { echo "Install Steam first: soju steam-install"; exit 1; }
 unset DYLD_FALLBACK_LIBRARY_PATH WINEDLLOVERRIDES WINEMSYNC ROSETTA_ADVERTISE_AVX
@@ -62,6 +69,8 @@ if [ "${1:-}" != --repair ] && soju_steam_runtime_ready && \
    [ "$STEAM_WINE_ROOT" = "$TARGET" ] && [ -f "$TARGET/.soju-runtime" ] && \
    [ "$(cat "$WINEPREFIX/.soju-steam-games" 2>/dev/null || true)" = "$VERSION" ] && \
    [ "$(cat "$TARGET/.soju-runtime")" = "$VERSION" ]; then
+  finish_gstreamer
+  trap - EXIT
   echo "Steam rendering is ready ($VERSION)."
   exit 0
 fi
@@ -73,6 +82,7 @@ NEW=$(mktemp -d "$BASE/.steam-runtime.XXXXXX")
 BACKUP=""; BACKUP_READY=0
 rollback(){
   status=$?
+  if [ -n "${gst_pid:-}" ]; then finish_gstreamer; fi
   if [ "$status" != 0 ] && [ "$BACKUP_READY" = 1 ]; then
     "$NEW/bin/wineserver" -k 2>/dev/null || true
     "$NEW/bin/wineserver" -w 2>/dev/null || true
@@ -89,10 +99,23 @@ rollback(){
 }
 trap rollback EXIT
 printf 'Preparing the Soju Steam runtime (existing Wine app is preserved)\n'
-ditto "$SOURCE" "$NEW"
+# Clone unchanged Wine files on APFS. macOS cp falls back to copying on
+# other volumes. Preserve wine.inf's timestamp so wineboot sees the same build.
+cp -Rcp "$SOURCE/." "$NEW/"
+if [ "${1:-}" != --repair ] && [ "$SOURCE" = "$TARGET" ] && [ ! -L "$SOURCE" ]; then
+  /usr/bin/python3 "$ROOT/scripts/steam-reuse.py" "$SOURCE" "$NEW"
+fi
 WAPP="$NEW"
 WLIB="$WAPP/lib/wine"
 WINE="$WAPP/bin/wine"
+
+# Leave identical libraries untouched. Rosetta needs a fresh inode for
+# changed code or it can reject the new library's signature supplement.
+install_native() {
+  local dest="$2"
+  if [ ! -L "$dest" ] && cmp -s "$1" "$dest"; then return 0; fi
+  /usr/bin/install -S -m "$3" "$1" "$dest"
+}
 
 echo "==> 1/5 Backing up vanilla dlls (first run only)"
 for D in d3d11 dxgi d3d10core; do
@@ -101,9 +124,9 @@ done
 
 echo "==> 2/5 Wiring the private runtime: x86_64=DXMT, winemetal (builtin+unix), patched winemac"
 cp -f "$SUP/dxmt-x64/"{d3d11.dll,dxgi.dll,d3d10core.dll,winemetal.dll} "$WLIB/x86_64-windows/"
-cp -f "$SUP/dxmt-x64/winemetal.so" "$WLIB/x86_64-unix/"
+install_native "$SUP/dxmt-x64/winemetal.so" "$WLIB/x86_64-unix/winemetal.so" 644
 [ -f "$WLIB/x86_64-unix/winemac.so.vanilla" ] || cp "$WLIB/x86_64-unix/winemac.so" "$WLIB/x86_64-unix/winemac.so.vanilla"
-cp -f "$SUP/winemac-patched.so" "$WLIB/x86_64-unix/winemac.so"
+install_native "$SUP/winemac-patched.so" "$WLIB/x86_64-unix/winemac.so" 755
 # EnableMouseInPointer for games such as Potato Please. Only use a file pinned by the support manifest.
 WIN32U="$WLIB/x86_64-unix/win32u.so"
 if [ "$HAS_WIN32U" = 1 ]; then
@@ -114,7 +137,7 @@ elif [ -f "$WIN32U.vanilla" ]; then
   mv -f "$WIN32U.vanilla" "$WIN32U"
 fi
 if [ -f "$SUP/winecoreaudio-patched.so" ]; then
-  cp -f "$SUP/winecoreaudio-patched.so" "$WLIB/x86_64-unix/winecoreaudio.so"
+  install_native "$SUP/winecoreaudio-patched.so" "$WLIB/x86_64-unix/winecoreaudio.so" 755
   cp -f "$SUP/mmdevapi-x64.dll" "$WLIB/x86_64-windows/mmdevapi.dll"
 fi
 # 32-bit games (#153): wow64cpu that leaves 64-bit code with lretq under Rosetta 2. With Wine's
@@ -131,20 +154,19 @@ if [ -f "$SUP/wineboot-x64.exe" ]; then
   cp "$SUP/wineboot-x64.exe" "$WLIB/x86_64-windows/wineboot.exe"
 fi
 # 32-bit OpenGL games (#153): opengl32 that sends immediate-mode calls to the Unix side in batches.
-# The i386 dll and the Unix library go together. They replace files by a new inode (rm, then cp):
-# Rosetta refused a library rewritten in place ("Attachment of code signature supplement failed").
+# The i386 dll and the Unix library go together.
 if [ -f "$SUP/opengl32-i386.dll" ] && [ -f "$SUP/opengl32-unix.so" ]; then
   [ -f "$WLIB/i386-windows/opengl32.dll.vanilla" ] || cp -f "$WLIB/i386-windows/opengl32.dll" "$WLIB/i386-windows/opengl32.dll.vanilla"
   [ -f "$WLIB/x86_64-unix/opengl32.so.vanilla" ] || cp -f "$WLIB/x86_64-unix/opengl32.so" "$WLIB/x86_64-unix/opengl32.so.vanilla"
-  rm -f "$WLIB/i386-windows/opengl32.dll" "$WLIB/x86_64-unix/opengl32.so"
+  rm -f "$WLIB/i386-windows/opengl32.dll"
   cp "$SUP/opengl32-i386.dll" "$WLIB/i386-windows/opengl32.dll"
-  cp "$SUP/opengl32-unix.so" "$WLIB/x86_64-unix/opengl32.so"
+  install_native "$SUP/opengl32-unix.so" "$WLIB/x86_64-unix/opengl32.so" 644
 fi
 # MoltenVK 1.4.2 with Soju's patch for undescribed vertex inputs (scripts/build-moltenvk.sh), for
 # games that draw with Vulkan and for DXVK. Older support packages have none: the runtime's stays.
 if [ -f "$SUP/libMoltenVK.dylib" ]; then
   [ -f "$WAPP/lib/libMoltenVK.dylib.vanilla" ] || cp -f "$WAPP/lib/libMoltenVK.dylib" "$WAPP/lib/libMoltenVK.dylib.vanilla"
-  cp -f "$SUP/libMoltenVK.dylib" "$WAPP/lib/libMoltenVK.dylib"
+  install_native "$SUP/libMoltenVK.dylib" "$WAPP/lib/libMoltenVK.dylib" 755
 fi
 # i386 stays vanilla (protects the 32-bit steam.exe composer)
 
@@ -174,21 +196,31 @@ EOF
 done
 
 echo "==> 4/5 Registry: global=builtin (DXMT), Steam processes per-app=native (vanilla)"
+# Use the same (key, name, value) triples for the check and for reg.exe.
+overrides=()
 for DLL in d3d11 d3d10core dxgi winemetal; do
-  "$WINE" reg add "HKCU\\Software\\Wine\\DllOverrides" /v "$DLL" /t REG_SZ /d builtin /f >/dev/null 2>&1
+  overrides+=('HKCU\Software\Wine\DllOverrides' "$DLL" builtin)
 done
 for APP in steam.exe steamwebhelper.exe steamwebhelper_real.exe steamservice.exe; do
+  KEY="HKCU\\Software\\Wine\\AppDefaults\\$APP\\DllOverrides"
   for DLL in d3d11 d3d10core dxgi; do
-    "$WINE" reg add "HKCU\\Software\\Wine\\AppDefaults\\$APP\\DllOverrides" /v "$DLL" /t REG_SZ /d native /f >/dev/null 2>&1
+    overrides+=("$KEY" "$DLL" native)
   done
-  "$WINE" reg add "HKCU\\Software\\Wine\\AppDefaults\\$APP\\DllOverrides" /v winemetal /t REG_SZ /d disabled /f >/dev/null 2>&1
+  overrides+=("$KEY" winemetal disabled)
 done
+if ! soju_steam_registry_matches "${overrides[@]}"; then
+  for ((i=0; i<${#overrides[@]}; i+=3)); do
+    "$WINE" reg add "${overrides[i]}" /v "${overrides[i+1]}" /t REG_SZ /d "${overrides[i+2]}" /f >/dev/null 2>&1
+  done
+fi
 
 # GoldSrc games draw several times faster without multitexture on Apple's OpenGL (#153).
-bash "$ROOT/scripts/gl-app-defaults.sh" "$WINE"
+# When play.sh is about to open Steam, it can apply these with the client's
+# other defaults instead of booting Wine here and waiting for it to stop.
+[ "${1:-}" = --launch ] || bash "$ROOT/scripts/gl-app-defaults.sh" "$WINE"
 
 echo "==> 5/5 Removing the fullscreen-forcing AppCompat token (allows windowed mode)"
-# The reg adds above left a wineserver up with a dirty HKCU; it rewrites
+# Any reg adds above leave a wineserver up with a dirty HKCU; it rewrites
 # user.reg when it exits, which would undo an edit made now. Wait for it.
 "$WAPP/bin/wineserver" -w 2>/dev/null || true
 /usr/bin/python3 - "$WINEPREFIX/user.reg" <<'EOF'
@@ -200,6 +232,7 @@ if n != d: open(p, 'w', encoding='utf-8', errors='surrogateescape').write(n)
 EOF
 
 "$WINE" --version >/dev/null
+finish_gstreamer
 printf '%s\n' "$VERSION" > "$NEW/.soju-runtime"
 printf '%s\n' "$VERSION" > "$WINEPREFIX/.soju-steam-games"
 [ ! -d "$TARGET.previous" ] || rm -rf "$TARGET.previous"

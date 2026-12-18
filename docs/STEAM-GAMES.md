@@ -65,6 +65,7 @@ Two D3D11 implementations must coexist in one prefix:
 | consumer | needs | gets it via |
 | --- | --- | --- |
 | Steam client (32-bit steam.exe + 64-bit CEF helper) | vanilla wined3d | per-app `DllOverrides=native` → marker-stripped vanilla copies in `system32` |
+| Steam GPU query (`steamsysinfo.exe`) | vanilla DXGI | `play.sh` sets `dxgi=native` if unset so login can finish without loading DXMT for the first time |
 | 64-bit games | DXMT (D3D11→Metal) | global `DllOverrides=builtin` → DXMT dlls installed as bundle builtins (x86_64 only) |
 
 Hard-won facts, in the order they burned us:

@@ -44,6 +44,9 @@ class SteamGPTKTests(unittest.TestCase):
         stub.mkdir()
         (stub / 'pgrep').write_text('#!/bin/sh\ncase "$*" in *steam*exe*) exit 0 ;; esac\nexit 1\n')
         (stub / 'pgrep').chmod(0o755)
+        # steam-session.py also checks ps for Wine 11. Ignore the developer's own Steam session.
+        (stub / 'ps').write_text('#!/bin/sh\nexit 0\n')
+        (stub / 'ps').chmod(0o755)
         env = dict(os.environ, SOJU_BASE=str(self.base), PATH=f'{stub}:{os.environ["PATH"]}')
         run = lambda: subprocess.run(['bash', str(ROOT / 'scripts/steam-gptk.sh'), 'off'], env=env,
                                      capture_output=True, text=True, timeout=60)
