@@ -56,7 +56,7 @@ def download(url, archive):
     # A closed pipe alone is not a cancellation request.
     with subprocess.Popen(args, stderr=subprocess.PIPE, text=True, errors="replace") as curl:
         for line in curl.stderr:
-            if os.path.getsize(request):
+            if os.path.exists(request) and os.path.getsize(request):
                 curl.terminate()
                 raise SystemExit("Steam launch cancelled.")
             sys.stderr.write(line)

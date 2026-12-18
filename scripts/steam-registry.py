@@ -41,6 +41,8 @@ def matches(path, settings):
 
     for section, names in wanted.items():
         if section not in found:
+            if all(expected == "absent" for expected in names.values()):
+                continue
             return False
         for name, expected in names.items():
             value = found[section].get(name)

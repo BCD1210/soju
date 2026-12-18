@@ -325,7 +325,7 @@ make_app(){   # name, play.sh mode, bundle id
       # build it once, never while the user is waiting for Steam to open.
       if [ ! -x "$startup" ]; then
         startup="$APP/Contents/MacOS/steam-startup"
-        swiftc -O "$SOJU_DIR/app/DownloadMeter.swift" "$SOJU_DIR/tools/SteamWindow.swift" \
+        swiftc -swift-version 5 -O "$SOJU_DIR/app/DownloadMeter.swift" "$SOJU_DIR/tools/SteamWindow.swift" \
           "$SOJU_DIR/tools/SteamStartup.swift" -o "$startup" || true
       fi
       printf 'export SOJU_STEAM_STARTUP=%q\n' "$startup"

@@ -162,10 +162,11 @@ fi
 # Wine's private server protocol must match the client. Leave legacy and custom
 # installations alone, and restore the original when reverting to older support.
 SERVER="$WAPP/bin/wineserver"
-if [ -z "${SOJU_STEAM_WINE:-}" ] && [ "$SERVER_WINE_SHA" != - ] &&
+if [ -z "${SOJU_STEAM_WINE:-}" ] && [ -n "$SERVER_WINE_SHA" ] && [ "$SERVER_WINE_SHA" != - ] &&
+   [ -f "$SUP/wineserver" ] &&
    [ "$(cat "$WAPP/.soju-wine" 2>/dev/null || true)" = "$SERVER_WINE_SHA" ]; then
   [ -f "$SERVER.vanilla" ] || cp -p "$SERVER" "$SERVER.vanilla"
-  /usr/bin/install -C -m 755 "$SUP/wineserver" "$SERVER"
+  if [ -L "$SERVER" ] || ! cmp -s "$SUP/wineserver" "$SERVER"; then /usr/bin/install -S -m 755 "$SUP/wineserver" "$SERVER"; fi
   "$SERVER" --version >/dev/null 2>&1
 elif [ "$SOURCE" = "$TARGET" ] && [ -f "$SERVER.vanilla" ]; then
   mv -f "$SERVER.vanilla" "$SERVER"
