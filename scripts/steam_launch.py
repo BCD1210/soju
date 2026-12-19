@@ -108,9 +108,9 @@ def watch(steam_dir, appid, command, seconds=60, waiting_after=15, show=None, si
     log = os.path.join(steam_dir, "logs", "console_log.txt")
     conn = os.path.join(steam_dir, "logs", "connection_log.txt")
     marks = mark_of(log), mark_of(conn)
-    code = subprocess.call(command) if command else 0
-    if code != 0:
-        return code
+    # If Steam closed since the running check, this process can become the client.
+    # Follow its log without waiting for it to quit or killing it on timeout.
+    handoff = subprocess.Popen(command) if command else None
     begun = clock()
     since, shown = None, False
     on_since, resent = None, False
@@ -125,7 +125,15 @@ def watch(steam_dir, appid, command, seconds=60, waiting_after=15, show=None, si
                 pass
 
     while clock() - begun < seconds:
-        sleep(poll)
+        if handoff is None:
+            sleep(poll)
+        else:
+            try:
+                code = handoff.wait(timeout=poll)
+                if code and not resent: return code
+                handoff = None
+            except subprocess.TimeoutExpired:
+                pass
         text = read_from(log, marks[0])
         kind, detail = outcome(text, appid)
         if kind == "ok":
@@ -147,14 +155,14 @@ def watch(steam_dir, appid, command, seconds=60, waiting_after=15, show=None, si
                 return 4
         else:
             since = None
-            if not kind and resend and not resent:
+            if not kind and handoff is None and resend and not resent:
                 if signed_state(conn) == "Logged On":
                     on_since = on_since or clock()
                     if clock() - max(begun, on_since) >= resend_after:
                         resent = True
                         try:
-                            subprocess.call(resend, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=60,
-                                            env=dict(os.environ, SOJU_STEAM_RESENT="1"))
+                            handoff = subprocess.Popen(resend, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                                                     env=dict(os.environ, SOJU_STEAM_RESENT="1"))
                         except (OSError, subprocess.SubprocessError):
                             pass
                         begun = clock()   # a full wait again for the second request
@@ -163,7 +171,9 @@ def watch(steam_dir, appid, command, seconds=60, waiting_after=15, show=None, si
                 bring()
                 print("soju: " + message("signin", ""), flush=True)
                 return 4
-    return 0
+    # An absent log cannot tell us the game failed. Let the app show an unconfirmed
+    # start without opening an error dialog. Keep quiet for command-line launches.
+    return os.EX_TEMPFAIL if os.environ.get("SOJU_NONINTERACTIVE") == "1" else 0
 
 
 def main(argv):

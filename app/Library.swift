@@ -174,6 +174,10 @@ extension SojuModel {
                         self.activity = game.title + " stopped."
                     } else if process.terminationStatus == 0 && game.platform == .didim {
                         self.activity = game.title + " closed."
+                    } else if game.platform == .steam && process.terminationStatus == EX_TEMPFAIL {
+                        if !self.busy && self.activity == opening {
+                            self.activity = "Steam hasn’t confirmed the launch of " + game.title + ". Check Steam before trying again."
+                        }
                     } else if process.terminationStatus == 0 {
                         if !self.busy && self.activity == opening { self.activity = "Ready." }
                     } else if process.terminationStatus != 0 {
@@ -199,9 +203,8 @@ extension SojuModel {
             preferences.opened[game.id] = Date(); savePreferences()
             starAsk.launched(game.id); starAsk.save()
             activity = opening
-            // An Xbox game runs inside this process, so it counts as running until it exits.
-            // Other clients may stay alive for hours: there it is only a launch request.
-            if !game.platform.runsInSoju { DispatchQueue.main.asyncAfter(deadline: .now() + 8) { [weak self, weak p] in
+            // Steam's watcher exits when the launch resolves. Other store clients can stay open for hours.
+            if !game.platform.runsInSoju && game.platform != .steam { DispatchQueue.main.asyncAfter(deadline: .now() + 8) { [weak self, weak p] in
                 guard let self, let p, self.gameLaunches[game.id] === p else { return }
                 self.launchingGames.remove(game.id)
                 if !self.busy && self.activity == opening { self.activity = "Ready." }
