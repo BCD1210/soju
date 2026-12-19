@@ -7,12 +7,13 @@ Steam writes each step of a start there, per game:
   GameAction [AppID 1385950, ActionID 2] : LaunchApp waiting for user response to ShowEula ""
 
   steam_launch.py watch <Steam folder> <appid> -- <command that hands steam://rungameid/<appid> to Steam>
-      Runs the command, then follows the log for up to a minute. A start that goes through ends quietly;
+      Starts the command and follows the log for up to a minute. A start that goes through ends quietly;
       one that Steam refused, or that waits for an answer in Steam's window, ends with a "soju: ..." line
       the app shows, and a non-zero status.
 
 Also used by scripts/play-stats.py: outcome(text, appid) gives the reason sent with a start that did not run.
 """
+from contextlib import suppress
 import os
 import re
 import subprocess
@@ -107,73 +108,54 @@ def watch(steam_dir, appid, command, seconds=60, waiting_after=15, show=None, si
     and nothing in its log for them (Garry's Mod, Dead Island 2, Japanese Ramen Simulator, 2026-11-22..25)."""
     log = os.path.join(steam_dir, "logs", "console_log.txt")
     conn = os.path.join(steam_dir, "logs", "connection_log.txt")
-    marks = mark_of(log), mark_of(conn)
-    # If Steam closed since the running check, this process can become the client.
-    # Follow its log without waiting for it to quit or killing it on timeout.
+    mark = mark_of(log)
+    # The command can become Steam itself. Watch its log even if it stays open.
     handoff = subprocess.Popen(command) if command else None
     begun = clock()
-    since, shown = None, False
-    on_since, resent = None, False
-
-    def bring():
-        nonlocal shown
-        if show and not shown:
-            shown = True
-            try:
-                subprocess.call(show, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=30)
-            except (OSError, subprocess.SubprocessError):
-                pass
+    since = on_since = None
+    resent = False
 
     while clock() - begun < seconds:
         if handoff is None:
             sleep(poll)
         else:
-            try:
+            with suppress(subprocess.TimeoutExpired):
                 code = handoff.wait(timeout=poll)
                 if code and not resent: return code
                 handoff = None
-            except subprocess.TimeoutExpired:
-                pass
-        text = read_from(log, marks[0])
-        kind, detail = outcome(text, appid)
-        if kind == "ok":
-            return 0
-        if kind == "error":
-            print("soju: " + message(kind, detail), flush=True)
-            return 3
-        if kind == "waiting":
-            since = since or clock()
-            if clock() - since >= 3:
-                bring()
-            if clock() - since >= waiting_after:
-                print("soju: " + message(kind, detail), flush=True)
-                return 4
-        elif kind == "updating":
-            since = since or clock()
-            if clock() - since >= waiting_after:
-                print("soju: " + message(kind, detail), flush=True)
-                return 4
-        else:
+        kind, detail = outcome(read_from(log, mark), appid)
+        if kind == "ok": return 0
+        if kind == "error": break
+        if not kind:
+            # Steam holds launch requests until sign-in. Only retry a finished handoff.
+            can_retry = handoff is None and resend and not resent
+            signin_due = clock() - begun >= signin_after
+            state = signed_state(conn) if can_retry or signin_due else ""
+            if signin_due and state not in ("", "Logged On"):
+                kind = "signin"
+            elif can_retry and state == "Logged On":
+                on_since = on_since or clock()
+                if clock() - on_since >= resend_after:
+                    resent = True
+                    with suppress(OSError, subprocess.SubprocessError):
+                        handoff = subprocess.Popen(resend, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                                                   env=dict(os.environ, SOJU_STEAM_RESENT="1"))
+                    begun = clock()   # a full wait again for the second request
+
+        if kind not in ("waiting", "updating", "signin"):
             since = None
-            if not kind and handoff is None and resend and not resent:
-                if signed_state(conn) == "Logged On":
-                    on_since = on_since or clock()
-                    if clock() - max(begun, on_since) >= resend_after:
-                        resent = True
-                        try:
-                            handoff = subprocess.Popen(resend, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-                                                     env=dict(os.environ, SOJU_STEAM_RESENT="1"))
-                        except (OSError, subprocess.SubprocessError):
-                            pass
-                        begun = clock()   # a full wait again for the second request
-            # Nothing for this game yet: Steam holds a start until it is signed in.
-            if not kind and clock() - begun >= signin_after and signed_state(conn) not in ("", "Logged On"):
-                bring()
-                print("soju: " + message("signin", ""), flush=True)
-                return 4
-    # An absent log cannot tell us the game failed. Let the app show an unconfirmed
-    # start without opening an error dialog. Keep quiet for command-line launches.
-    return os.EX_TEMPFAIL if os.environ.get("SOJU_NONINTERACTIVE") == "1" else 0
+            continue
+        since = since or clock()
+        if show and (kind == "signin" or (kind == "waiting" and clock() - since >= 3)):
+            with suppress(OSError, subprocess.SubprocessError):
+                subprocess.call(show, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=30)
+            show = None
+        if kind == "signin" or clock() - since >= waiting_after: break
+    else:
+        # A silent log leaves the desktop launch unconfirmed. Keep the CLI quiet.
+        return os.EX_TEMPFAIL if os.environ.get("SOJU_NONINTERACTIVE") == "1" else 0
+    print("soju: " + message(kind, detail), flush=True)
+    return 3 if kind == "error" else 4
 
 
 def main(argv):

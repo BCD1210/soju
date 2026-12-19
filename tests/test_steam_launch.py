@@ -31,34 +31,29 @@ def fake_time():
 class SteamLaunchTests(unittest.TestCase):
     @patch.dict(os.environ, SOJU_NONINTERACTIVE="1")
     def test_a_handoff_that_stays_open_is_neither_retried_nor_killed(self):
-        with tempfile.TemporaryDirectory() as d, patch.object(subprocess, "Popen") as launch:
+        with tempfile.TemporaryDirectory() as d:
             logs = Path(d) / "logs"
             logs.mkdir()
-            (logs / "connection_log.txt").write_text("[t] [Logged On, 4, 7] [U:1:1] RecvMsgClientLogOnResponse() : processing complete\n")
-            clock, advance = fake_time()
+            (logs / "connection_log.txt").write_text("[t] [Logged On, 4, 7] signed in\n")
+            # Either the first request or the one allowed retry can become Steam.
+            for command, appid, result in [(["steam"], "70", 0), (["steam"], "71", os.EX_TEMPFAIL), ([], "70", 0)]:
+                with self.subTest(command=command, appid=appid), patch.object(subprocess, "Popen") as launch:
+                    clock, advance = fake_time()
+                    log = logs / "console_log.txt"
+                    log.write_text("")
 
-            def wait(timeout):
-                advance(timeout)
-                if clock() == 3: (logs / "console_log.txt").write_text(OK)
-                raise subprocess.TimeoutExpired("steam", timeout)
+                    def wait(timeout):
+                        advance(timeout)
+                        if clock() == 3: log.write_text(OK)
+                        raise subprocess.TimeoutExpired("steam", timeout)
 
-            launch.return_value.wait.side_effect = wait
-            options = dict(clock=clock, sleep=advance, resend=["retry"], resend_after=0, seconds=5)
-            self.assertEqual(sl.watch(d, "70", ["steam"], **options), 0)
-            self.assertEqual(clock(), 3)
-            launch.assert_called_once_with(["steam"])
-            self.assertEqual(sl.watch(d, "71", ["steam"], **options), os.EX_TEMPFAIL)
-            self.assertEqual(launch.call_count, 2)
-            launch.return_value.kill.assert_not_called()
-
-            # A cold start can also leave the one automatic resend running as Steam.
-            clock, advance = fake_time()
-            (logs / "console_log.txt").write_text("")
-            self.assertEqual(sl.watch(d, "70", [], resend=["retry"], resend_after=0,
-                                      seconds=5, clock=clock, sleep=advance), 0)
-            self.assertEqual(launch.call_count, 3)
-            self.assertEqual(clock(), 3)
-            launch.return_value.kill.assert_not_called()
+                    launch.return_value.wait.side_effect = wait
+                    self.assertEqual(sl.watch(d, appid, command, clock=clock, sleep=advance, seconds=5,
+                                              resend=["retry"], resend_after=0), result)
+                    self.assertEqual(clock(), 5 if result == os.EX_TEMPFAIL else 3)
+                    launch.assert_called_once()
+                    self.assertEqual(launch.call_args.args[0], command or ["retry"])
+                    launch.return_value.kill.assert_not_called()
 
     @patch.dict(os.environ, SOJU_NONINTERACTIVE="1")
     def test_desktop_waits_for_steam_and_distinguishes_an_unconfirmed_start(self):
