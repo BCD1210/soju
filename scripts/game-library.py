@@ -13,10 +13,7 @@ import sqlite3
 import sys
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from game_artwork import executable_icon
-from library_services import saved_accounts
-import xbox_locations
-import didim_games
-from soju_anticheat import note as anticheat_note, denied as anticheat_denied
+import soju_anticheat
 from urllib.parse import quote
 
 FOLDERS = {'steam': 'steam-bottle', 'epic': 'epic-bottle',
@@ -205,15 +202,16 @@ class Library:
             self.folders['steam'] = 'steam-gptk-bottle'
         self.games = {}
         self.warnings = []
+        self.denied_games = None
 
     def warn(self, platform, message):
         text = platform + ': ' + message
         if text not in self.warnings: self.warnings.append(text)
 
     @staticmethod
-    def blocked(platform, uid, title, location):
+    def blocked(platform, uid, title, detected, table=None):
         """Why Play cannot work here, for a game whose anti-cheat its makers keep off Wine (or None)."""
-        found = anticheat_denied(title, uid if platform == 'steam' else None, location)
+        found = soju_anticheat.denied(title, uid if platform == 'steam' else None, detected, table)
         if not found: return None
         return (title.strip() + ' uses ' + found + ', and its makers do not let it run outside Windows. '
                 'It does not start on a Mac, in Soju or with any other Windows layer.')
@@ -222,7 +220,10 @@ class Library:
         if not isinstance(uid, str) or not re.fullmatch(r'[A-Za-z0-9_.:-]{1,200}', uid):
             raise ValueError('invalid game identifier')
         if not isinstance(title, str) or not title.strip(): raise ValueError('missing game name')
-        unplugged = location.is_symlink() and not location.exists()
+        # Moved games link to /Volumes/<drive>/… even while the drive is unplugged.
+        target = Path(os.readlink(location)).parts if location.is_symlink() else ()
+        volume = target[2] if len(target) > 2 and target[1] == 'Volumes' else None
+        unplugged = bool(target) and not location.exists()
         if not unplugged and not location.is_dir(): return
         key = platform + ':' + uid
         issue = None
@@ -230,25 +231,22 @@ class Library:
         if not (prefix / 'drive_c' / CLIENTS[platform]).is_file():
             issue = 'Install this platform in Stores, then try again.'
         elif unplugged:
-            target = Path(os.readlink(location)).parts
-            drive = target[2] if len(target) > 2 and target[1] == 'Volumes' else 'its drive'
-            issue = 'This game is on ' + drive + '. Connect the drive, then try again.'
+            issue = 'This game is on ' + (volume or 'its drive') + '. Connect the drive, then try again.'
         elif not ready: issue = 'Finish the installation or update in the official launcher.'
         elif not arguments: issue = 'Open the official launcher to play this title.'
         # A Steam game that needs Apple GPTK while Steam is in its plain mode: Play switches the mode itself.
         gptk = issue is None and platform == 'steam' and uid in STEAM_GPTK_GAMES and self.folders['steam'] == 'steam-bottle'
-        self.games[key] = dict(id=key, platform=platform, title=title.strip()[:300],
-                               install_path=str(location), artwork=artwork,
-                               issue=issue, arguments=arguments,
-                               note=None if unplugged else anticheat_note(location), gptk=gptk,
-                               blocked=self.blocked(platform, uid, title, None if unplugged else location))
-        if location.is_symlink():
-            # Moved to another drive with scripts/game-storage.py: say where it is.
-            target = Path(os.readlink(location)).parts
-            if len(target) > 2 and target[1] == 'Volumes':
-                self.games[key].update(volume=target[2], available=not unplugged)
+        game = dict(id=key, platform=platform, title=title.strip()[:300], install_path=str(location),
+                    artwork=artwork, issue=issue, arguments=arguments, gptk=gptk)
+        # Only the library view needs these warnings. The background watcher just matches paths.
+        if self.denied_games is not None:
+            detected = '' if unplugged else soju_anticheat.anticheat(location)
+            game.update(note=soju_anticheat.note(detected),
+                        blocked=self.blocked(platform, uid, title, detected, self.denied_games))
+        if volume: game.update(volume=volume, available=not unplugged)
+        self.games[key] = game
 
-    def steam(self):
+    def steam(self, appid='*'):
         prefix = self.base / self.folders['steam']
         client = prefix / 'drive_c/Program Files (x86)/Steam'
         roots = {client}
@@ -263,7 +261,7 @@ class Library:
         for root in sorted(roots):
             if root != client and not root.is_dir():
                 self.warn('steam', 'A library drive is unavailable. Reconnect it and refresh.')
-            for f in sorted((root / 'steamapps').glob('appmanifest_*.acf')):
+            for f in sorted((root / 'steamapps').glob(f'appmanifest_{appid}.acf')):
                 try:
                     item = vdf(read_bytes(f).decode('utf-8-sig'))['AppState']
                     uid = item['appid']
@@ -404,7 +402,7 @@ class Library:
     def xbox(self):
         # Downloads may be on the Mac or on external drives (xbox_locations.py); a game whose
         # drive is unplugged stays listed as downloaded but not available.
-        locations = xbox_locations
+        import xbox_locations as locations
         locations.BASE, locations.DEFAULT = self.base, self.base / self.folders['xbox'] / 'drive_c/XboxGames'
         locations.STATE = self.base / 'xbox-locations.json'
         notes = []
@@ -445,6 +443,7 @@ class Library:
 
     def didim(self):
         # Native Mac games from Didim Labs: no Windows client or engine involved.
+        import didim_games
         try: found = didim_games.installed(self.base)
         except (OSError, ValueError, KeyError, TypeError):
             self.warn('didim', 'A Didim Labs game record could not be read. Install the game again.'); return
@@ -454,13 +453,23 @@ class Library:
                                    install_path=item['folder'], artwork=item['artwork'], issue=None,
                                    arguments=[item['app']])
 
-    def scan(self):
+    def _load(self, game_id=None):
         self.games = {}; self.warnings = []
-        for platform in FOLDERS:
-            try: getattr(self, platform)()
+        self.denied_games = soju_anticheat.denied_games() if game_id is None else None
+        # The filename must match Steam's app ID. Check it in every configured
+        # library, including external drives, without opening unrelated manifests.
+        steam = re.fullmatch(r'steam:([0-9]{1,200})', game_id or '')
+        for platform in (*FOLDERS, 'didim'):
+            if game_id and not game_id.startswith(platform + ':'): continue
+            try:
+                if steam: self.steam(steam[1])
+                else: getattr(self, platform)()
             except (OSError, ValueError, KeyError, TypeError, sqlite3.Error):
                 self.warn(platform, 'Installation records are temporarily unavailable. Open the launcher and refresh.')
-        self.didim()
+        # An imported account can supply a missing game or the name of a partial download.
+        if game_id in self.games and self.games[game_id]['title'] != game_id.partition(':')[2]: return []
+        if not (self.base / 'account-libraries').is_dir(): return []
+        from library_services import saved_accounts
         accounts, owned, warnings = saved_accounts(self.base)
         self.warnings.extend(warnings)
         for game in owned:
@@ -473,6 +482,10 @@ class Library:
                     self.games[game['id']]['artwork'] = game['artwork']
             else:
                 self.games[game['id']] = dict(game, arguments=[])
+        return accounts
+
+    def scan(self):
+        accounts = self._load()
         # How many Soju players got each game running (the list the game pages are built from): a new player sees
         # which of their games are known to start before picking one.
         for key, players in soju_players().items():
@@ -482,13 +495,17 @@ class Library:
                 'warnings': self.warnings, 'xbox_location': self.xbox_location()}
 
     def xbox_location(self):
+        import xbox_locations
         try: return xbox_locations.describe()
         except (OSError, ValueError, KeyError, TypeError): return None
 
+    def lookup(self, game_id):
+        self._load(game_id)
+        if game_id not in self.games: raise ValueError('This game is no longer installed. Refresh the library.')
+        return self.games[game_id]
+
     def command(self, game_id, install=False):
-        self.scan()
-        game = self.games.get(game_id)
-        if game is None: raise ValueError('This game is no longer installed. Refresh the library.')
+        game = self.lookup(game_id)
         root = Path(__file__).resolve().parent
         if game['platform'] == 'didim':
             if install: raise ValueError('This game is installed. Use Play instead.')
@@ -534,9 +551,7 @@ def main():
             print(json.dumps(lib.scan(), ensure_ascii=False)); return
         if not args.game_id: parser.error('choose a game ID from the list')
         if args.action == 'diagnose':
-            lib.scan()
-            game = lib.games.get(args.game_id)
-            if not game: raise ValueError('This game is no longer installed. Refresh the library.')
+            game = lib.lookup(args.game_id)
             print(game['title'] + ' (' + game['platform'] + ')', flush=True)
             print(game['issue'] or 'Installation found. Checking the platform environment…', flush=True)
             if game['platform'] == 'didim':

@@ -175,13 +175,19 @@ class AccountTests(unittest.TestCase):
         client = self.base/'steam-bottle/drive_c/Program Files (x86)/Steam'
         (client/'steamapps/common/Owned').mkdir(parents=True)
         (client/'steam.exe').touch()
-        (client/'steamapps/appmanifest_10.acf').write_text('"AppState" {"appid" "10" "name" "Installed title" "installdir" "Owned" "StateFlags" "4"}')
+        manifest = client/'steamapps/appmanifest_10.acf'
+        manifest.write_text('"AppState" {"appid" "10" "name" "Installed title" "installdir" "Owned" "StateFlags" "4"}')
         svc.save_account(self.base, 'steam', [{'id': 'steam:10', 'title': 'Old title'}], 'Steam')
-        data = scanner.Library(self.base).scan()
+        lib = scanner.Library(self.base)
+        data = lib.scan()
         self.assertEqual(len(data['games']), 1)
         self.assertEqual(data['games'][0]['title'], 'Installed title')
         self.assertTrue(data['games'][0]['install_path'])
         self.assertTrue(data['games'][0]['owned'])
+        with patch.object(svc, 'saved_accounts', side_effect=AssertionError):
+            self.assertEqual(lib.lookup('steam:10')['title'], 'Installed title')
+        manifest.write_text(manifest.read_text().replace('Installed title', '10'))
+        self.assertEqual(lib.lookup('steam:10')['title'], 'Old title')
 
     def test_malformed_import_is_isolated(self):
         svc.save_account(self.base, 'steam', [{'id': 'steam:10', 'title': 'Kept'}], 'Steam')
