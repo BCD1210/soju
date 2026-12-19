@@ -200,8 +200,7 @@ class Library:
         if (self.base / 'steam-gptk').is_file() and \
                 (self.base / 'steam-gptk-bottle/drive_c' / CLIENTS['steam']).is_file():
             self.folders['steam'] = 'steam-gptk-bottle'
-        self.games = {}
-        self.warnings = []
+        self.games, self.warnings = {}, []
         self.denied_games = None
 
     def warn(self, platform, message):
@@ -227,8 +226,7 @@ class Library:
         if not unplugged and not location.is_dir(): return
         key = platform + ':' + uid
         issue = None
-        prefix = self.base / self.folders[platform]
-        if not (prefix / 'drive_c' / CLIENTS[platform]).is_file():
+        if not (self.base / self.folders[platform] / 'drive_c' / CLIENTS[platform]).is_file():
             issue = 'Install this platform in Stores, then try again.'
         elif unplugged:
             issue = 'This game is on ' + (volume or 'its drive') + '. Connect the drive, then try again.'
@@ -249,6 +247,7 @@ class Library:
     def steam(self, appid='*'):
         prefix = self.base / self.folders['steam']
         client = prefix / 'drive_c/Program Files (x86)/Steam'
+        artroot = client / 'appcache/librarycache'
         roots = {client}
         for f in [client / 'steamapps/libraryfolders.vdf', client / 'config/libraryfolders.vdf']:
             if not f.is_file(): continue
@@ -268,12 +267,11 @@ class Library:
                     if not uid.isdigit() or f.stem != 'appmanifest_' + uid:
                         raise ValueError('mismatched Steam app ID')
                     if uid in STEAM_TOOLS: continue  # installed with Steam itself, not a game
-                    location = case_path(root / 'steamapps/common', PureWindowsPath(item['installdir']).parts)
-                    if PureWindowsPath(item['installdir']).drive: raise ValueError('invalid relative path')
-                    artroot = client / 'appcache/librarycache'
-                    art = first_file([artroot / uid / 'library_600x900.jpg',
-                                      artroot / (uid + '_library_600x900.jpg'),
-                                      artroot / uid / 'header.jpg', artroot / (uid + '_header.jpg')])
+                    folder = PureWindowsPath(item['installdir'])
+                    if folder.drive: raise ValueError('invalid relative path')
+                    location = case_path(root / 'steamapps/common', folder.parts)
+                    art = first_file(artroot / name for name in (f'{uid}/library_600x900.jpg', f'{uid}_library_600x900.jpg',
+                                                                 f'{uid}/header.jpg', f'{uid}_header.jpg'))
                     ready = bool(int(item.get('StateFlags', '0')) & 4)
                     self.add('steam', uid, item['name'], location, ['steam://rungameid/' + uid], art, ready)
                 except (OSError, ValueError, KeyError, TypeError, AttributeError):
@@ -454,50 +452,41 @@ class Library:
                                    arguments=[item['app']])
 
     def _load(self, game_id=None):
-        self.games = {}; self.warnings = []
+        self.games, self.warnings = {}, []
         self.denied_games = soju_anticheat.denied_games() if game_id is None else None
-        # The filename must match Steam's app ID. Check it in every configured
-        # library, including external drives, without opening unrelated manifests.
-        steam = re.fullmatch(r'steam:([0-9]{1,200})', game_id or '')
+        uid = (game_id or '').partition(':')[2]
         for platform in (*FOLDERS, 'didim'):
             if game_id and not game_id.startswith(platform + ':'): continue
             try:
-                if steam: self.steam(steam[1])
+                if platform == 'steam' and re.fullmatch(r'[0-9]{1,200}', uid): self.steam(uid)
                 else: getattr(self, platform)()
             except (OSError, ValueError, KeyError, TypeError, sqlite3.Error):
                 self.warn(platform, 'Installation records are temporarily unavailable. Open the launcher and refresh.')
         # An imported account can supply a missing game or the name of a partial download.
-        if game_id in self.games and self.games[game_id]['title'] != game_id.partition(':')[2]: return []
+        if game_id in self.games and self.games[game_id]['title'] != uid: return []
         if not (self.base / 'account-libraries').is_dir(): return []
         from library_services import saved_accounts
         accounts, owned, warnings = saved_accounts(self.base)
         self.warnings.extend(warnings)
         for game in owned:
-            if game['id'] in self.games:
-                self.games[game['id']]['owned'] = True
-                # A partial download shows under its Store name.
-                if self.games[game['id']]['title'] == game['id'].split(':', 1)[1]:
-                    self.games[game['id']]['title'] = game['title']
-                if game.get('artwork') and not self.games[game['id']]['artwork']:
-                    self.games[game['id']]['artwork'] = game['artwork']
+            if installed := self.games.get(game['id']):
+                installed['owned'] = True
+                installed['artwork'] = installed['artwork'] or game['artwork']
+                if installed['title'] == game['id'].partition(':')[2]: installed['title'] = game['title']
             else:
                 self.games[game['id']] = dict(game, arguments=[])
         return accounts
 
     def scan(self):
+        import xbox_locations
         accounts = self._load()
-        # How many Soju players got each game running (the list the game pages are built from): a new player sees
-        # which of their games are known to start before picking one.
+        try: location = xbox_locations.describe()
+        except (OSError, ValueError, KeyError, TypeError): location = None
         for key, players in soju_players().items():
             if key in self.games: self.games[key]['players'] = players
         return {'accounts': accounts, 'games': [{k: v for k, v in g.items() if k != 'arguments'}
                           for g in sorted(self.games.values(), key=lambda g: (g['title'].casefold(), g['id']))],
-                'warnings': self.warnings, 'xbox_location': self.xbox_location()}
-
-    def xbox_location(self):
-        import xbox_locations
-        try: return xbox_locations.describe()
-        except (OSError, ValueError, KeyError, TypeError): return None
+                'warnings': self.warnings, 'xbox_location': location}
 
     def lookup(self, game_id):
         self._load(game_id)

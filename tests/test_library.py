@@ -109,12 +109,8 @@ class LibraryTests(unittest.TestCase):
         self.assertEqual(library.soju_players(plays), {'battlenet:osi': 27, 'gog:none': 3})
         self.assertEqual(library.soju_players(self.base / 'missing.json'), {})
         self.steam(); self.bnet()
-        original = library.soju_players
-        library.soju_players = lambda path=None: original(plays)
-        try:
+        with patch.object(library, 'soju_players', return_value=library.soju_players(plays)):
             games = {g['id']: g for g in self.lib.scan()['games']}
-        finally:
-            library.soju_players = original
         self.assertEqual(games['battlenet:osi']['players'], 27)
         self.assertNotIn('players', games['steam:123'])
         self.assertNotIn('gog:none', games)
@@ -144,6 +140,7 @@ class LibraryTests(unittest.TestCase):
         root, _ = self.steam()
         self.steam('234', folder='Other')
         with patch.object(library, 'read_bytes', wraps=library.read_bytes) as read:
+            with self.assertRaises(ValueError): self.lib.lookup('steam')
             self.assertEqual(self.lib.lookup('steam:123')['arguments'], ['steam://rungameid/123'])
             read.assert_called_once_with(root / 'steamapps/appmanifest_123.acf')
         self.steam(flags=2)

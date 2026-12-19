@@ -25,8 +25,7 @@ def anticheat(path):
     <project>/Binaries/Win64 folder of an Unreal game, where those keep it (Fortnite's EasyAntiCheat is
     Fortnite/FortniteGame/Binaries/Win64/EasyAntiCheat), are looked at."""
     root = Path(str(path or ""))
-    if len(str(root)) < 8 or not root.is_dir():
-        return ""
+    if len(str(root)) < 8: return ""
     names = set()
 
     def add(folder):
@@ -34,8 +33,8 @@ def anticheat(path):
             children = {e.name.lower() for e in os.scandir(folder)}
             names.update(children)
             return children
-        except OSError:
-            return None
+        except OSError: return None
+
     try:
         for entry in os.scandir(root):
             names.add(entry.name.lower())
@@ -43,18 +42,14 @@ def anticheat(path):
                 children = add(entry.path)
                 if children is None or "binaries" in children:
                     add(os.path.join(entry.path, "Binaries", "Win64"))
-    except OSError:
+    except (OSError, ValueError):
         return ""
-    for name, _, marks in ANTICHEAT:
-        if any(m in names for m in marks):
-            return name
-    return ""
+    return next((name for name, _, marks in ANTICHEAT if not names.isdisjoint(marks)), "")
 
 
 def note(found):
     """What the library says about such a game, or None."""
-    if not found:
-        return None
+    if not found: return None
     label = next(l for n, l, _ in ANTICHEAT if n == found)
     return ("This game uses " + label + ". Anti-cheat of this kind looks for Windows itself, so the game may close "
             "right after it starts, or play offline only.")
@@ -76,7 +71,7 @@ EXTRA = [
 
 @lru_cache(maxsize=128)
 def _key(title):
-    return re.sub(r"[^a-z0-9]+", "", re.sub(r"[™®©]", "", str(title or "").lower()))
+    return re.sub(r"[^a-z0-9]+", "", str(title or "").lower())
 
 
 def denied_games():
@@ -93,9 +88,7 @@ def denied(title, appid=None, detected=None, table=None):
     for g in games:
         if (appid and g.get("appid") == str(appid)) or (key and _key(g.get("title")) == key):
             return g.get("anticheat") or "its anti-cheat"
-    if detected == "vanguard":
-        return "Riot Vanguard"
-    return ""
+    return "Riot Vanguard" if detected == "vanguard" else ""
 
 
 def refresh(source):
