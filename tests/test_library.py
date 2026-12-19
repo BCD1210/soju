@@ -5,6 +5,7 @@ import sqlite3
 import subprocess
 import tempfile
 import unittest
+from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 spec = importlib.util.spec_from_file_location('library', ROOT / 'scripts/game-library.py')
@@ -108,12 +109,8 @@ class LibraryTests(unittest.TestCase):
         self.assertEqual(library.soju_players(plays), {'battlenet:osi': 27, 'gog:none': 3})
         self.assertEqual(library.soju_players(self.base / 'missing.json'), {})
         self.steam(); self.bnet()
-        original = library.soju_players
-        library.soju_players = lambda path=None: original(plays)
-        try:
+        with patch.object(library, 'soju_players', return_value=library.soju_players(plays)):
             games = {g['id']: g for g in self.lib.scan()['games']}
-        finally:
-            library.soju_players = original
         self.assertEqual(games['battlenet:osi']['players'], 27)
         self.assertNotIn('players', games['steam:123'])
         self.assertNotIn('gog:none', games)
@@ -127,6 +124,47 @@ class LibraryTests(unittest.TestCase):
         self.put(prefix / 'drive_c/Program Files (x86)/Steam/steamapps/libraryfolders.vdf',
                  '"libraryfolders" { "0" { "path" "D:\\\\my games" } "1" { "path" "D:\\\\My Games" } }')
         self.assertEqual([g['id'] for g in self.lib.scan()['games']], ['steam:123'])
+        self.assertTrue(Path(self.lib.lookup('steam:123')['install_path']).samefile(root / 'steamapps/common/A game'))
+
+    def test_a_moved_game_stays_listed_while_its_drive_is_away(self):
+        _, game = self.steam()
+        game.rmdir()
+        game.symlink_to('/Volumes/Soju missing test drive/Soju Games/steam/A game')
+        entry = self.lib.scan()['games'][0]
+        self.assertEqual(entry['volume'], 'Soju missing test drive')
+        self.assertIs(entry['available'], False)
+        with self.assertRaisesRegex(ValueError, 'Connect the drive'):
+            self.lib.command(entry['id'])
+
+    def test_lookup_reads_only_the_requested_manifest_and_checks_it_again(self):
+        root, _ = self.steam()
+        self.steam('234', folder='Other')
+        with patch.object(library, 'read_bytes', wraps=library.read_bytes) as read:
+            with self.assertRaises(ValueError): self.lib.lookup('steam')
+            self.assertEqual(self.lib.lookup('steam:123')['arguments'], ['steam://rungameid/123'])
+            read.assert_called_once_with(root / 'steamapps/appmanifest_123.acf')
+        self.steam(flags=2)
+        with self.assertRaisesRegex(ValueError, 'Finish the installation'):
+            self.lib.command('steam:123')
+
+    def test_both_warnings_share_one_folder_scan_and_refresh(self):
+        _, game = self.steam()
+        marker = self.put(game / 'Riot Vanguard/vgk.sys', '')
+        ac = library.soju_anticheat
+        with patch.object(ac, 'anticheat', wraps=ac.anticheat) as scan:
+            entry = self.lib.scan()['games'][0]
+            scan.assert_called_once_with(game)
+        self.assertIn('Riot Vanguard', entry['note'])
+        self.assertIn('Riot Vanguard', entry['blocked'])
+        with patch.object(ac, 'anticheat', side_effect=AssertionError):
+            watcher = library.Library(self.base)
+            watcher.steam()
+            self.assertEqual(watcher.games[entry['id']]['install_path'], str(game))
+            self.assertEqual(self.lib.lookup(entry['id'])['install_path'], str(game))
+        marker.unlink()
+        entry = self.lib.scan()['games'][0]
+        self.assertIsNone(entry['note'])
+        self.assertIsNone(entry['blocked'])
 
     def test_invalid_record_does_not_hide_other_platforms(self):
         root, _ = self.steam(); self.epic(); self.bnet()

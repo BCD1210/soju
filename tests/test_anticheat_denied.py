@@ -4,6 +4,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / 'scripts'))
@@ -32,7 +33,16 @@ class Denied(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             (Path(d) / 'Riot Vanguard').mkdir()
             (Path(d) / 'Riot Vanguard' / 'vgk.sys').write_text('')
-            self.assertEqual(ac.denied('Some Riot Game', path=d), 'Riot Vanguard')
+            self.assertEqual(ac.denied('Some Riot Game', detected=ac.anticheat(d)), 'Riot Vanguard')
+
+    def test_only_probe_unreal_binaries_in_projects_that_have_them(self):
+        with tempfile.TemporaryDirectory() as d:
+            other = Path(d) / 'Assets'
+            other.mkdir()
+            (Path(d) / 'Project/Binaries/Win64/EasyAntiCheat').mkdir(parents=True)
+            with patch.object(ac.os, 'scandir', wraps=ac.os.scandir) as scan:
+                self.assertEqual(ac.anticheat(d), 'eac')
+                self.assertNotIn(other / 'Binaries/Win64', [Path(c.args[0]) for c in scan.call_args_list])
 
     def test_library_entry_says_why(self):
         text = lib.Library.blocked('epic', 'Fortnite', 'Fortnite', None)

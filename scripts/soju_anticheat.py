@@ -3,6 +3,7 @@
 Used by the library (a note on the game: these usually close right after starting on a Mac)
 and by the play counts (scripts/play-stats.py), which send the short name with a start that did not run.
 """
+from functools import lru_cache
 import json
 import os
 import re
@@ -24,34 +25,31 @@ def anticheat(path):
     <project>/Binaries/Win64 folder of an Unreal game, where those keep it (Fortnite's EasyAntiCheat is
     Fortnite/FortniteGame/Binaries/Win64/EasyAntiCheat), are looked at."""
     root = Path(str(path or ""))
-    if len(str(root)) < 8 or not root.is_dir():
-        return ""
+    if len(str(root)) < 8: return ""
     names = set()
 
     def add(folder):
         try:
-            names.update(e.name.lower() for e in os.scandir(folder))
-        except OSError:
-            pass
+            children = {e.name.lower() for e in os.scandir(folder)}
+            names.update(children)
+            return children
+        except OSError: return None
+
     try:
         for entry in os.scandir(root):
             names.add(entry.name.lower())
             if entry.is_dir(follow_symlinks=False) and len(names) < 4000:
-                add(entry.path)
-                add(os.path.join(entry.path, "Binaries", "Win64"))
-    except OSError:
+                children = add(entry.path)
+                if children is None or "binaries" in children:
+                    add(os.path.join(entry.path, "Binaries", "Win64"))
+    except (OSError, ValueError):
         return ""
-    for name, _, marks in ANTICHEAT:
-        if any(m in names for m in marks):
-            return name
-    return ""
+    return next((name for name, _, marks in ANTICHEAT if not names.isdisjoint(marks)), "")
 
 
-def note(path):
+def note(found):
     """What the library says about such a game, or None."""
-    found = anticheat(path)
-    if not found:
-        return None
+    if not found: return None
     label = next(l for n, l, _ in ANTICHEAT if n == found)
     return ("This game uses " + label + ". Anti-cheat of this kind looks for Windows itself, so the game may close "
             "right after it starts, or play offline only.")
@@ -71,25 +69,26 @@ EXTRA = [
 ]
 
 
+@lru_cache(maxsize=128)
 def _key(title):
-    return re.sub(r"[^a-z0-9]+", "", re.sub(r"[™®©]", "", str(title or "").lower()))
+    return re.sub(r"[^a-z0-9]+", "", str(title or "").lower())
 
 
-def denied(title, appid=None, path=None, table=None):
+def denied_games():
+    try: return json.loads(DENIED.read_text())["games"]
+    except (OSError, ValueError, KeyError): return []
+
+
+def denied(title, appid=None, detected=None, table=None):
     """The anti-cheat that stops this game outside Windows by its makers' choice, or "": games listed as
     Denied on Are We Anti-Cheat Yet? (resources/anticheat-denied.json), and any game carrying Riot Vanguard,
     a kernel driver Wine cannot load. Such a game never starts on a Mac, so Play says so first."""
-    try:
-        games = table if table is not None else json.loads(DENIED.read_text())["games"]
-    except (OSError, ValueError, KeyError):
-        games = []
+    games = table if table is not None else denied_games()
     key = _key(title)
     for g in games:
         if (appid and g.get("appid") == str(appid)) or (key and _key(g.get("title")) == key):
             return g.get("anticheat") or "its anti-cheat"
-    if path and anticheat(path) == "vanguard":
-        return "Riot Vanguard"
-    return ""
+    return "Riot Vanguard" if detected == "vanguard" else ""
 
 
 def refresh(source):

@@ -143,11 +143,7 @@ class GameStorageTests(unittest.TestCase):
 
 
 class UnpluggedDriveTests(unittest.TestCase):
-    def test_a_moved_game_stays_listed_while_its_drive_is_away(self):
-        source = (ROOT / "scripts/game-library.py").read_text()
-        self.assertIn("unplugged = location.is_symlink() and not location.exists()", source)
-        self.assertIn("Connect the drive, then try again.", source)
-        self.assertIn("self.games[key].update(volume=target[2], available=not unplugged)", source)
+    def test_app_recognizes_a_game_on_an_unplugged_drive(self):
         self.assertIn("var isOnUnpluggedDrive: Bool { available == false }", (ROOT / "app/Library.swift").read_text())
 
 
