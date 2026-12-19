@@ -1,6 +1,9 @@
+import os
+import subprocess
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -26,6 +29,51 @@ def fake_time():
 
 
 class SteamLaunchTests(unittest.TestCase):
+    @patch.dict(os.environ, SOJU_NONINTERACTIVE="1")
+    def test_a_handoff_that_stays_open_is_neither_retried_nor_killed(self):
+        with tempfile.TemporaryDirectory() as d:
+            logs = Path(d) / "logs"
+            logs.mkdir()
+            (logs / "connection_log.txt").write_text("[t] [Logged On, 4, 7] signed in\n")
+            # Either the first request or the one allowed retry can become Steam.
+            for command, appid, result in [(["steam"], "70", 0), (["steam"], "71", os.EX_TEMPFAIL), ([], "70", 0)]:
+                with self.subTest(command=command, appid=appid), patch.object(subprocess, "Popen") as launch:
+                    clock, advance = fake_time()
+                    log = logs / "console_log.txt"
+                    log.write_text("")
+
+                    def wait(timeout):
+                        advance(timeout)
+                        if clock() == 3: log.write_text(OK)
+                        raise subprocess.TimeoutExpired("steam", timeout)
+
+                    launch.return_value.wait.side_effect = wait
+                    self.assertEqual(sl.watch(d, appid, command, clock=clock, sleep=advance, seconds=5,
+                                              resend=["retry"], resend_after=0), result)
+                    self.assertEqual(clock(), 5 if result == os.EX_TEMPFAIL else 3)
+                    launch.assert_called_once()
+                    self.assertEqual(launch.call_args.args[0], command or ["retry"])
+                    launch.return_value.kill.assert_not_called()
+
+    @patch.dict(os.environ, SOJU_NONINTERACTIVE="1")
+    def test_desktop_waits_for_steam_and_distinguishes_an_unconfirmed_start(self):
+        with tempfile.TemporaryDirectory() as d:
+            log = Path(d) / "logs" / "console_log.txt"
+            log.parent.mkdir()
+            clock, advance = fake_time()
+
+            def poll(seconds):
+                advance(seconds)
+                if clock() == 1:
+                    log.write_text("[t] GameAction [AppID 70, ActionID 1] : LaunchApp changed task to RunningInstallScript\n")
+                if clock() == 27:
+                    with log.open("a") as stream:
+                        stream.write(OK)
+
+            self.assertEqual(sl.watch(d, "70", [], clock=clock, sleep=poll), 0)
+            self.assertEqual(clock(), 27)
+            self.assertEqual(sl.watch(d, "70", [], clock=clock, sleep=advance), os.EX_TEMPFAIL)
+
     def test_reads_how_a_start_went(self):
         self.assertEqual(sl.outcome(OK, "70"), ("ok", ""))
         self.assertEqual(sl.outcome(FAIL, "70"), ("error", "AppError_18"))
