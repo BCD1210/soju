@@ -13,20 +13,6 @@ private extension SteamWindow {
         task.standardOutput = FileHandle.standardError  // stdout is reserved for cancellation.
         try? task.run()
     }
-
-    var isVisible: Bool {
-        let owners = helpers.map(\.processIdentifier)
-        guard !owners.isEmpty,
-              let windows = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID)
-                as? [[String: Any]] else { return false }
-        return windows.contains { info in
-            // Ignore menus, tooltips and the tiny hidden browser surfaces.
-            guard let pid = info[kCGWindowOwnerPID as String] as? pid_t, owners.contains(pid),
-                  info[kCGWindowLayer as String] as? Int == 0,
-                  let bounds = info[kCGWindowBounds as String] as? [String: CGFloat] else { return false }
-            return bounds["Width", default: 0] >= 300 && bounds["Height", default: 0] >= 200
-        }
-    }
 }
 
 /// A non-activating window for desktop launches. Only the user can cancel.
@@ -115,7 +101,8 @@ private struct StartupView: View {
         let steam = SteamWindow(directory: directory)
         let launcher = getppid()
         let reopen = args[1] == "--reopen"
-        guard launcher > 1, reopen ? !steam.isVisible : (pid_t(args[1]) == launcher && steam.helpers.isEmpty) else { return }
+        guard launcher > 1, reopen ? steam.state() != .visible : (pid_t(args[1]) == launcher && steam.helpers.isEmpty) else { return }
+        var retry = reopen ? SteamReopen(directory: directory) : nil
         // Repeated clicks can enter through either desktop action. One panel
         // per bottle, released automatically when this helper exits.
         let lock = open(directory.path, O_RDONLY | O_CLOEXEC)
@@ -127,7 +114,7 @@ private struct StartupView: View {
         let icon = NSImage(contentsOf: directory.appendingPathComponent("public/steam_tray_posix.png"))
         let closeLabel = reopen ? "Dismiss" : "Cancel Steam launch"
         let content = NSHostingView(rootView: StartupView(icon: icon, progress: progress, closeLabel: closeLabel) {
-            if !reopen && !steam.isVisible && getppid() == launcher {
+            if !reopen && steam.state() != .visible && getppid() == launcher {
                 FileHandle.standardOutput.write(Data("cancel".utf8))
                 kill(launcher, SIGTERM)
             }
@@ -162,10 +149,11 @@ private struct StartupView: View {
         // Steam keeps the launch process alive for hours. Wait for an actual
         // window, with a backstop if a future client changes its window owner.
         var checkedBrowser = false
-        var retried = false
         Timer.scheduledTimer(withTimeInterval: 0.2, repeats: true) { _ in
             MainActor.assumeIsolated {
-                if getppid() != launcher || steam.isVisible { NSApp.terminate(nil); return }
+                if getppid() != launcher { NSApp.terminate(nil); return }
+                let state = steam.state(includingHidden: retry != nil)
+                if state == .visible { NSApp.terminate(nil); return }
                 if !checkedBrowser && steam.hasUnwrappedBrowser {
                     checkedBrowser = true
                     progress.stage = "Restoring the Steam window…"
@@ -176,15 +164,15 @@ private struct StartupView: View {
                     if elapsed >= 180 { NSApp.terminate(nil) }
                     return
                 }
-                if elapsed >= 0.5 && !panel.isVisible { panel.orderFrontRegardless() }
+                if elapsed >= SteamReopen.grace && !panel.isVisible { panel.orderFrontRegardless() }
                 if elapsed >= 35 { NSApp.terminate(nil) }
                 else if elapsed >= 20 && !progress.timedOut {
                     progress.timedOut = true
                     progress.stage = "No window yet. After closing your games, quit Steam and try again."
-                } else if elapsed >= 5 && !retried && !progress.timedOut {
+                } else if !progress.timedOut && retry?.shouldRetry(state, after: elapsed) == true {
                     // Steam can accept Open while its browser is starting,
                     // then create the library hidden. Retry only that request.
-                    retried = true
+                    retry = nil
                     progress.stage = "Trying to open the window again…"
                     FileHandle.standardOutput.write(Data("retry\n".utf8))
                 }
