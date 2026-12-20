@@ -56,7 +56,7 @@ else
   export WINEPREFIX="${WINEPREFIX:-${SOJU_BASE:-$HOME/.battlenet-macos}/bottle}"
 fi
 
-# Reuse Steam before touching the input source, client files or game profiles.
+# Reuse Steam before touching the input source or game profiles.
 # The socket belongs to this bottle. -ifrunning covers Steam exiting in between.
 show_running_steam() (
   [ -f "$WINEPREFIX/drive_c/Program Files (x86)/Steam/steam.exe" ] || exit 1
@@ -73,14 +73,30 @@ show_running_steam() (
     export WINEMSYNC=1 DYLD_FALLBACK_LIBRARY_PATH="$engine/lib:/usr/lib"
   fi
   [ -x "$engine/bin/wine" ] || exit 1
-  WINEDEBUG=-all WINE_NO_DOCK_ICON="steam.exe;steamservice.exe" \
-    "$engine/bin/wine" 'C:\Program Files (x86)\Steam\steam.exe' -ifrunning steam://open/main
+  soju_steam_webhelper --reopen || exit 2
+  export WINEDEBUG=-all WINE_NO_DOCK_ICON="steam.exe;steamservice.exe"
+  open=("$engine/bin/wine" 'C:\Program Files (x86)\Steam\steam.exe' -ifrunning steam://open/main)
+  # Watch while Wine is delivering Open, too. Keep both deliveries on the
+  # same engine. Only failure of the first request can mean Steam has exited.
+  if [ -x "${SOJU_STEAM_STARTUP:-}" ]; then
+    {
+      "${open[@]}" </dev/null || exit 1
+      while IFS= read -r request; do
+        if [ "$request" = retry ]; then "${open[@]}" </dev/null || true; fi
+      done
+    } < <(export STEAM_REPAIR STEAM_WRAPPER; exec "$SOJU_STEAM_STARTUP" --reopen)
+  else
+    "${open[@]}" || exit 1
+  fi
+  exit 0
 )
 # Show must never start a second client. Only a plain Open can fall through
 # to a cold launch. Game requests and other Steam arguments keep their path.
 if [[ "$MODE" == steam-show || ( "$MODE" == steam && $# == 1 ) ]]; then
   show_running_steam && exit 0
-  [ "$MODE" != steam-show ] || exit 1
+  status=$?
+  # A failed display repair (2) must not start a second client.
+  if [ "$MODE" = steam-show ] || [ "$status" != 1 ]; then exit "$status"; fi
 fi
 # Unreal Engine games that ran here before start without the "Known issues with graphics driver" window
 # that otherwise holds them at start (scripts/ue_driver_warning.py).
@@ -95,7 +111,7 @@ if [[ "$MODE" == steam && $# == 1 && -x "${SOJU_STEAM_STARTUP:-}" ]] &&
   export SOJU_STEAM_PROGRESS
   trap 'rm -f "$SOJU_STEAM_PROGRESS"' EXIT
   trap 'exit 0' TERM
-  exec 9> >(exec "$SOJU_STEAM_STARTUP" "$$" >"$SOJU_STEAM_PROGRESS" 2>/dev/null)
+  exec 9> >(export STEAM_REPAIR STEAM_WRAPPER; exec "$SOJU_STEAM_STARTUP" "$$" >"$SOJU_STEAM_PROGRESS" 2>/dev/null)
 fi
 unset SOJU_STEAM_STARTUP
 
@@ -490,16 +506,7 @@ case "$MODE" in
       [[ -f "$ST" ]] || { echo "Steam not found in $WINEPREFIX; run: soju steam-gptk on"; exit 1; }
       find "$WINEPREFIX/drive_c/users/"*/AppData/Local/Steam/htmlcache -maxdepth 2 \
         \( -name "Singleton*" -o -name "*.lock" \) -delete 2>/dev/null || true
-      # Steam updates put the real steamwebhelper back; without the wrapper the window stays black.
-      WRAP="$STEAM_SUPPORT/steamwebhelper-wrapper.exe"
-      [ -f "$WRAP" ] || { echo "Steam support files missing; run: soju steam-install"; exit 1; }
-      for d in "$WINEPREFIX/drive_c/Program Files (x86)/Steam/bin/cef"/cef.win*; do
-        [[ -f "$d/steamwebhelper.exe" ]] || continue
-        if [[ $(stat -f%z "$d/steamwebhelper.exe") -gt 500000 ]]; then
-          mv -f "$d/steamwebhelper.exe" "$d/steamwebhelper_real.exe"
-          cp -f "$WRAP" "$d/steamwebhelper.exe"
-        fi
-      done
+      soju_steam_webhelper
       pgrep -f 'Steam.steam\.exe' >/dev/null 2>&1 || \
         python3 "$(dirname "${BASH_SOURCE[0]}")/steam-profiles.py" options || true
       # NW.js games (RPG Maker MV/MZ) need --in-process-gpu here too; Steam restores package.json on updates.
@@ -565,14 +572,7 @@ case "$MODE" in
     find "$WINEPREFIX/drive_c/users/"*/AppData/Local/Steam/htmlcache -maxdepth 2 \
       \( -name "Singleton*" -o -name "*.lock" \) -delete 2>/dev/null || true
     # 2) Redeploy the wrapper (Steam updates restore the original, so check every launch)
-    WRAP="$STEAM_SUPPORT/steamwebhelper-wrapper.exe"
-    for d in "$WINEPREFIX/drive_c/Program Files (x86)/Steam/bin/cef"/cef.win*; do
-      [[ -f "$d/steamwebhelper.exe" ]] || continue
-      if [[ $(stat -f%z "$d/steamwebhelper.exe") -gt 500000 ]]; then
-        mv -f "$d/steamwebhelper.exe" "$d/steamwebhelper_real.exe"
-        cp -f "$WRAP" "$d/steamwebhelper.exe"
-      fi
-    done
+    soju_steam_webhelper
     # 3) Keep virtual-desktop windows movable (one-time registry setting).
     #    Done before anything boots the prefix: a live wineserver rewrites
     #    user.reg on exit and would drop a line appended underneath it.

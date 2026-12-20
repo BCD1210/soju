@@ -431,7 +431,15 @@ struct SojuLogo: View {
                 // A short Show request must not replace the original process
                 // or its log, even when Steam exits between the two clicks.
                 guard launcher == .steam, client.isRunning, steamShow?.isRunning != true else { return }
-                let (request, _) = try task(["show-steam"], logName: "desktop-steam-show")
+                let (request, url) = try task(["show-steam"], logName: "desktop-steam-show")
+                request.terminationHandler = { [weak self] process in
+                    DispatchQueue.main.async {
+                        guard let self, self.steamShow === process, !self.busy else { return }
+                        // A second click while Steam is starting or exiting can
+                        // miss the client. Only a failed display repair needs attention.
+                        if process.terminationStatus == 2 { self.launchFailed(.steam, log: url) }
+                    }
+                }
                 try request.run()
                 steamShow = request
                 return
@@ -446,8 +454,7 @@ struct SojuLogo: View {
                     let cancelled = launcher == .steam && process.terminationReason == .uncaughtSignal
                         && process.terminationStatus == SIGTERM
                     if process.terminationStatus != 0 && !cancelled && !self.busy {
-                        self.failed = true; self.activity = launcher.title + " needs attention."
-                        if let data = try? Data(contentsOf: url) { self.log = String(decoding: data.suffix(60000), as: UTF8.self) }
+                        self.launchFailed(launcher, log: url)
                     } else if !self.busy && self.activity == opening {
                         self.activity = "Ready."
                     }
@@ -466,6 +473,11 @@ struct SojuLogo: View {
             failed = true; activity = "Could not open " + launcher.title
             log = error.localizedDescription
         }
+    }
+
+    private func launchFailed(_ launcher: Launcher, log url: URL) {
+        failed = true; activity = launcher.title + " needs attention."
+        log = (try? Data(contentsOf: url)).map { String(decoding: $0.suffix(60000), as: UTF8.self) } ?? ""
     }
 
     func stopOperation() {

@@ -13,6 +13,9 @@ ROOT = Path(__file__).resolve().parents[1]
 spec = importlib.util.spec_from_file_location("steam_session", ROOT / "scripts/steam-session.py")
 session = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(session)
+spec = importlib.util.spec_from_file_location("steam_webhelper", ROOT / "scripts/steam-webhelper.py")
+webhelper = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(webhelper)
 
 
 def executable(path, text):
@@ -140,6 +143,136 @@ exit "$UPDATE"
             for args in (("show-steam",), ("launch", "steam")):
                 with self.subTest(engine=engine, args=args):
                     self.assertEqual(self.action(*args), (0, self.expected))
+
+    def test_desktop_reopen_observes_the_same_show_only_request(self):
+        self.server.bind(str(self.base / "socket"))
+        helper = self.base / "tools/steam-startup"
+        executable(helper, '[[ "$1" == --reopen ]] && echo retry\n')
+        for args in (("show-steam",), ("launch", "steam")):
+            self.assertEqual(self.action(*args), (0, self.expected * 2))
+        self.assertEqual(self.action("steam", script="play.sh"), (0, self.expected))
+        executable(helper, "exit 1\n")
+        self.assertEqual(self.action("launch", "steam"), (0, self.expected))
+        self.env["RESULT"] = "1"
+        self.assertEqual(self.action("show-steam"), (1, self.expected))
+
+    def webhelper(self, bottle="steam-bottle", version="cef.win64"):
+        folder = self.base / bottle / "drive_c/Program Files (x86)/Steam/bin/cef" / version
+        folder.mkdir(parents=True, exist_ok=True)
+        return folder / "steamwebhelper.exe", folder / "steamwebhelper_real.exe"
+
+    def wrapper(self):
+        path = self.base / "steam-support/prebuilt/steamwebhelper-wrapper.exe"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(b"MZ" + "steamwebhelper_real.exe".encode("utf-16le"))
+        return path
+
+    def test_updated_client_repairs_once_before_show_on_each_engine(self):
+        self.server.bind(str(self.base / "socket"))
+        wrapper = self.wrapper().read_bytes()
+        # Deliberately smaller than the wrapper. Size cannot identify either executable.
+        vendor = b"MZcef_execute_process\0"
+        for engine in ("wine", "cx26-engine-steam", "launcher engine"):
+            bottle = "steam-bottle" if engine == "wine" else "steam-gptk-bottle"
+            self.install(engine, bottle)
+            for args in (("show-steam",), ("launch", "steam")):
+                with self.subTest(engine=engine, args=args):
+                    pairs = [self.webhelper(bottle, v) for v in ("cef.win64", "cef.win7x64")]
+                    for entry, real in pairs:
+                        real.write_bytes(b"previous Steam")
+                        entry.write_bytes(vendor)
+                    self.assertEqual(self.action(*args), (0, self.expected))
+                    for entry, real in pairs:
+                        self.assertEqual(entry.read_bytes(), wrapper)
+                        self.assertEqual(real.read_bytes(), vendor)
+                    saved = [file.stat().st_ino for pair in pairs for file in pair]
+                    self.assertEqual(self.action(*args), (0, self.expected))
+                    self.assertEqual([file.stat().st_ino for pair in pairs for file in pair], saved)
+
+    def test_cold_open_keeps_original_when_upgrading_an_old_wrapper(self):
+        wrapper = self.wrapper().read_bytes()
+        entry, real = self.webhelper()
+        entry.write_bytes(wrapper + b"old version" * 60000)
+        vendor = b"MZcef_execute_process\0"
+        real.write_bytes(vendor)
+        before = real.stat().st_ino
+        result, calls = self.action("launch", "steam")
+        self.assertEqual(result, 0)
+        self.assertIn("-cef-single-process", calls)
+        self.assertEqual(entry.read_bytes(), wrapper)
+        self.assertEqual(real.read_bytes(), vendor)
+        self.assertEqual(real.stat().st_ino, before)
+
+    def test_incomplete_repair_never_overwrites_the_original_or_starts_a_second_client(self):
+        self.server.bind(str(self.base / "socket"))
+        entry, real = self.webhelper()
+        entry.write_bytes(b"MZcef_execute_process\0")
+        # No support package.
+        self.assertEqual(self.action("launch", "steam"), (2, []))
+        self.assertFalse(real.exists())
+        wrapper = self.wrapper()
+        real.symlink_to(wrapper)
+        self.assertEqual(self.action("show-steam"), (2, []))
+        self.assertTrue(real.is_symlink())
+        self.assertEqual(entry.read_bytes(), b"MZcef_execute_process\0")
+        real.unlink()
+        real.write_bytes(b"keep me")
+        entry.write_bytes(b"unfinished update")
+        self.assertEqual(self.action("launch", "steam"), (2, []))
+        self.assertEqual(real.read_bytes(), b"keep me")
+        self.assertEqual(entry.read_bytes(), b"unfinished update")
+
+    def test_only_a_single_unwrapped_browser_in_this_bottle_can_be_reloaded(self):
+        entry, real = self.webhelper()
+        real.write_bytes(b"MZcef_execute_process\0")
+        steam = entry.parents[3]
+        _, unused = self.webhelper(version="cef.win7x64")
+        unused.write_bytes(real.read_bytes())
+        command = r"C:\Program Files (x86)\Steam\bin\cef\cef.win64\steamwebhelper.exe -steampid=123"
+        for files, args, reload in (
+            ("p100\nfcwd\nftxt\n", command, True),
+            ("p100\nfcwd\n", command, False),  # Normal wrapper, different executable.
+            ("p100\nftxt\n", command, False),  # Another bottle.
+            ("p100\nfcwd\nftxt\n", command.replace("helper.", "helper_real."), False),
+            ("p100\nfcwd\nftxt\n", command + " --type=renderer", False),
+            ("p100\nfcwd\nftxt\n", "steam.exe -steampid=123", False),
+            ("p100\nfcwd\nftxt\np102\nfcwd\nftxt\n", command, False),
+        ):
+            def query(cmd, **kwargs):
+                if cmd[0].endswith("lsof"):
+                    if cmd[-1] == unused:
+                        return subprocess.CompletedProcess(cmd, 1, stdout="")
+                    self.assertEqual(cmd[-2:], [steam, real])
+                    return subprocess.CompletedProcess(cmd, 0, stdout=files)
+                return subprocess.CompletedProcess(cmd, 0, stdout=args)
+
+            with self.subTest(files=files, args=args), patch.object(webhelper.subprocess, "run", query), \
+                 patch.object(webhelper.os, "kill") as stop:
+                webhelper.refresh(steam, [real.parent, unused.parent])
+                if reload:
+                    stop.assert_called_once_with(100, webhelper.signal.SIGTERM)
+                else:
+                    stop.assert_not_called()
+
+    def test_failed_install_can_be_retried_without_losing_the_new_steam_binary(self):
+        wrapper = self.wrapper().read_bytes()
+        entry, real = self.webhelper()
+        vendor = b"MZcef_execute_process\0"
+        entry.write_bytes(vendor)
+        replace = os.replace
+
+        def fail_install(source, dest):
+            if dest == entry:
+                raise OSError("could not install wrapper")
+            replace(source, dest)
+
+        with patch.object(webhelper.os, "replace", fail_install), self.assertRaises(OSError):
+            webhelper.install(entry.parent, wrapper)
+        self.assertEqual(entry.read_bytes(), vendor)
+        webhelper.install(entry.parent, wrapper)
+        self.assertEqual(entry.read_bytes(), wrapper)
+        self.assertEqual(real.read_bytes(), vendor)
+        self.assertEqual(set(entry.parent.iterdir()), {entry, real})
 
     def test_show_cannot_start_steam_during_setup_or_shutdown(self):
         self.assertEqual(self.action("show-steam"), (1, []))  # Steam in a different bottle.

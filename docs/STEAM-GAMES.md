@@ -22,8 +22,11 @@ replaced, so Apple's d3d11/d3d12/dxgi/atidxx64/nvapi64 shims and
   games carry over without downloading. Steam's saved sign-in does not (it is
   tied to the engine), so Steam asks to sign in once there.
 - Steam updates can restore the original `steamwebhelper.exe`, leaving a black
-  window. On both engines, `play.sh` checks the wrapper when starting Steam
-  and restores it if needed.
+  window. Both engines compare the installed wrapper with Soju's copy on
+  startup and reopen. If an update replaced it, Soju keeps the new Steam
+  executable and restores the wrapper. On reopen, Soju also checks whether
+  that exact executable is running without the wrapper in this bottle.
+  Only that browser process can be restarted. Steam and games stay open.
 - `soju steam-gptk off` goes back to `steam-bottle` on Wine 11 + DXMT, still
   signed in. The DXVK profiles (`steam-profiles.json`) apply only there.
 
@@ -212,10 +215,14 @@ window shows what is happening before Steam appears. If Soju needs to update
 the Steam components, the bar shows the download percentage and five setup
 steps. It switches to an activity indicator while Steam opens.
 
-Click × to cancel this launch. Soju stops a component download or discards
+Click × to cancel a new launch. Soju stops a component download or discards
 staged files. If installation has started, it finishes safely and Steam stays
-closed. The window closes on its own when Steam appears. Reopening Steam,
-starting a game and using the CLI skip the window.
+closed. The window closes on its own when Steam appears.
+
+If Steam is already running, the same progress window appears only when
+the client takes a moment to return. Soju retries once if the window stays
+hidden. Click × to dismiss the progress window and skip any pending retry.
+Steam and your games keep running. Game launches and the CLI skip the panel.
 
 ```bash
 scripts/create-steam-bottle.sh    # private Wine 11 + wrapper + Steam

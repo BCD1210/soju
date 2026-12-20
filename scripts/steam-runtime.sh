@@ -11,6 +11,23 @@ if [ -z "${SOJU_STEAM_WINE:-}" ]; then
 fi
 STEAM_SUPPORT="$SOJU_STEAM_BASE/steam-support"
 if [ -d "$STEAM_SUPPORT/prebuilt" ]; then STEAM_SUPPORT="$STEAM_SUPPORT/prebuilt"; fi
+STEAM_WRAPPER="$STEAM_SUPPORT/steamwebhelper-wrapper.exe"
+STEAM_REPAIR="$(dirname "${BASH_SOURCE[0]}")/steam-webhelper.py"
+
+# Updates can replace the display wrapper while the client stays open. The
+# normal case just compares the small wrappers and leaves the bottle alone.
+soju_steam_webhelper() {
+  local steam="$WINEPREFIX/drive_c/Program Files (x86)/Steam"
+  local dir
+  for dir in "$steam/bin/cef"/cef.win*; do
+    [ -f "$dir/steamwebhelper.exe" ] || [ -f "$dir/steamwebhelper_real.exe" ] || continue
+    [ -s "$STEAM_WRAPPER" ] || { echo "Steam display support missing. Run soju steam-install." >&2; return 1; }
+    if [ ! -s "$dir/steamwebhelper_real.exe" ] || ! cmp -s "$STEAM_WRAPPER" "$dir/steamwebhelper.exe"; then
+      /usr/bin/python3 "$STEAM_REPAIR" "$steam" "$STEAM_WRAPPER" "$@"
+      return $?
+    fi
+  done
+}
 
 # Only desktop Steam launches open fd 9. The helper can exit before setup does.
 soju_steam_progress() {

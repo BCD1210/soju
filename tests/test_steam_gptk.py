@@ -124,7 +124,7 @@ class SteamGPTKTests(unittest.TestCase):
         self.assertIn('steam-gptk-engine.sh', text)
         # The GPTK branch must keep the webhelper wrapper: without it Steam's window is black.
         branch = text.split('SOJU_STEAM_GPTK:-0}" = 1 ]; then', 1)[1].split('WINESTABLE=', 1)[0]
-        self.assertIn('steamwebhelper-wrapper.exe', branch)
+        self.assertIn('soju_steam_webhelper', branch)
         self.assertIn('-no-cef-sandbox', branch)
 
     def test_app_action_is_wired(self):
