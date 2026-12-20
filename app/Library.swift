@@ -379,12 +379,10 @@ struct LibraryView: View {
                     Spacer(minLength: 8)
                     UpdateCard(current: model.version, busy: model.busy, upToDate: { model.startComponentUpdateWhenIdle() })
                     SponsorCard()
-                    SojuGardenButton().padding(.horizontal, 10)
+                    SojuGardenButton(green: green).padding(.horizontal, 10)
                     Divider().padding(10)
                     HStack {
-                        Button { showDiagnostics = true } label: {
-                            Label("Diagnostics", systemImage: "terminal")
-                        }.buttonStyle(.plain)
+                        Button("Diagnostics", systemImage: "terminal") { showDiagnostics = true }.buttonStyle(.plain)
                         Spacer()
                         Menu {
                             Text("Soju " + model.version)
@@ -420,15 +418,16 @@ struct LibraryView: View {
                 TextField("Search games", text: $query).textFieldStyle(.plain).font(.system(size: 14))
                     .focused($searchFocused).accessibilityLabel("Search games")
                 if !query.isEmpty {
-                    Button { query = ""; searchFocused = true } label: { Image(systemName: "xmark.circle.fill") }
-                        .buttonStyle(.plain).accessibilityLabel("Clear search")
+                    Button("Clear search", systemImage: "xmark.circle.fill") { query = ""; searchFocused = true }
+                        .labelStyle(.iconOnly).buttonStyle(.plain)
                 }
                 Button("⌘F") { searchFocused = true }.buttonStyle(.plain).keyboardShortcut("f")
                     .foregroundStyle(.secondary).font(.system(size: 12)).accessibilityLabel("Focus search")
             }.padding(.horizontal, 12).frame(minWidth: 165, maxWidth: 362, minHeight: 34)
                 .background(Color.primary.opacity(0.065), in: RoundedRectangle(cornerRadius: 9))
                 .overlay(RoundedRectangle(cornerRadius: 9).stroke(searchFocused ? green : Color.primary.opacity(0.07)))
-            Menu {
+            Menu(filters.count > 1 ? "Filters (2)" : filters.first ?? "Filters",
+                 systemImage: filters.isEmpty ? "line.3.horizontal.decrease.circle" : "line.3.horizontal.decrease.circle.fill") {
                 Picker("Availability", selection: $availability) {
                     Text("All games").tag("all")
                     Text("Installed").tag("installed")
@@ -443,18 +442,13 @@ struct LibraryView: View {
                     Divider()
                     Button("Clear filters") { platform = "all"; availability = "all" }
                 }
-            } label: {
-                Label(filters.count > 1 ? "Filters (2)" : filters.first ?? "Filters",
-                      systemImage: filters.isEmpty ? "line.3.horizontal.decrease.circle" : "line.3.horizontal.decrease.circle.fill")
             }.menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
                 .accessibilityLabel("Filters").accessibilityValue(filters.joined(separator: ", "))
-            Menu {
+            Menu(order == "name" ? "Name" : "Recent", systemImage: "arrow.up.arrow.down") {
                 Picker("Sort games", selection: $order) {
                     Text("Name").tag("name")
                     Text("Recently opened").tag("recent")
                 }.pickerStyle(.inline)
-            } label: {
-                Label(order == "name" ? "Name" : "Recent", systemImage: "arrow.up.arrow.down")
             }.menuStyle(.borderlessButton).fixedSize().accessibilityLabel("Sort games")
             Spacer(minLength: 0)
             Button { model.refresh(); model.refreshLibrary() } label: {
@@ -466,14 +460,19 @@ struct LibraryView: View {
         }.font(.system(size: 14, weight: .medium))
     }
 
+    private func launcherLabel(_ launcher: Launcher, running: Bool = false) -> some View {
+        Label { Text(running ? launcher.title + " running" : "Open " + launcher.title) } icon: {
+            model.logo(for: launcher) ?? Image(systemName: launcher.symbol)
+        }
+    }
+
     @ViewBuilder private var launchButton: some View {
         let launchers = model.launchers
         if let primary = [preferredLauncher, .steam].first(where: launchers.contains) ?? launchers.first {
             Divider().frame(height: 20)
             HStack(spacing: 0) {
-                let running = model.launching.contains(primary) && primary != .steam
                 Button { model.launch(primary) } label: {
-                    Label { Text(running ? primary.title + " running" : "Open " + primary.title) } icon: { model.icon(for: primary) }
+                    launcherLabel(primary, running: primary != .steam && model.launching.contains(primary))
                         .padding(.horizontal, 11).frame(height: 34).contentShape(Rectangle())
                 }.buttonStyle(.plain).disabled(!model.canOpen(primary))
                 if launchers.count > 1 {
@@ -483,9 +482,8 @@ struct LibraryView: View {
                             Button {
                                 preferredLauncher = launcher
                                 model.launch(launcher)
-                            } label: {
-                                Label { Text("Open " + launcher.title) } icon: { model.icon(for: launcher) }
-                            }.disabled(!model.canOpen(launcher))
+                            } label: { launcherLabel(launcher) }
+                            .disabled(!model.canOpen(launcher))
                         }
                         Divider()
                         Button("Manage stores…") { page = "accounts" }
@@ -535,10 +533,9 @@ struct LibraryView: View {
                 }
             }
             if !model.busy && (model.failed || model.activity != "Ready.") {
-                Button { showDiagnostics = true } label: {
-                    Label(model.activity, systemImage: model.failed ? "exclamationmark.triangle.fill" : "info.circle")
-                        .font(.system(size: 12)).foregroundStyle(model.failed ? Color.orange : Color.secondary)
-                }.buttonStyle(.plain).help("Show diagnostics")
+                Button(model.activity, systemImage: model.failed ? "exclamationmark.triangle.fill" : "info.circle") { showDiagnostics = true }
+                    .buttonStyle(.plain).font(.system(size: 12)).foregroundStyle(model.failed ? Color.orange : Color.secondary)
+                    .help("Show diagnostics")
             }
         }.padding(.horizontal, 30).padding(.top, 18).padding(.bottom, 10)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -547,7 +544,6 @@ struct LibraryView: View {
     private func gameCard(_ game: InstalledGame, mixed: Bool) -> some View {
         let issue = model.launchIssue(for: game)
         let favorite = model.preferences.favorites.contains(game.id)
-        let subtitle = status(game, issue: issue)
         return VStack(alignment: .leading, spacing: 7) {
             Button { selected = game } label: {
                 // Size the slot like a library capsule. Artwork still fills it edge to edge.
@@ -558,16 +554,15 @@ struct LibraryView: View {
                 VStack(alignment: .leading, spacing: 1) {
                     Text(game.title).font(.system(size: 14, weight: .semibold)).lineLimit(2)
                         .allowsTightening(true).minimumScaleFactor(0.88).help(game.title)
-                    if let caption = subtitle ?? (mixed ? game.platform.title : nil) {
+                    if let caption = status(game, issue: issue) ?? (mixed ? game.platform.title : nil) {
                         Text(caption).font(.system(size: 12)).lineLimit(1).minimumScaleFactor(0.9)
                             .foregroundStyle(issue != nil || game.blocked != nil ? Color.orange : Color.secondary)
                             .help(model.downloads[game.id] ?? issue ?? game.blocked ?? game.note ?? caption)
                     }
                 }.frame(maxWidth: .infinity, alignment: .leading)
                 if game.id == "battlenet:osi" && game.isInstalled {
-                    Button { vrGame = game } label: { Image(systemName: "eyeglasses") }
-                        .buttonStyle(.plain).help("Play in VR or in first person on this Mac")
-                        .accessibilityLabel("VR and first person for " + game.title)
+                    Button("VR and first person for " + game.title, systemImage: "eyeglasses") { vrGame = game }
+                        .labelStyle(.iconOnly).buttonStyle(.plain).help("Play in VR or in first person on this Mac")
                 }
                 Button { model.favorite(game) } label: {
                     Image(systemName: favorite ? "star.fill" : "star").font(.system(size: 16))
@@ -604,13 +599,11 @@ struct LibraryView: View {
         } else if starting && game.platform == .xbox {
             action("Stop", game, "stop.fill") { model.stopGame(game) }
                 .disabled(model.stoppingGames.contains(game.id)).help("Close the game. Soju copies its saves back first.")
+        } else if starting && game.platform.runsInSoju {
+            Image(systemName: "play.circle.fill").font(.system(size: 26)).foregroundStyle(.secondary)
+                .accessibilityLabel("Running " + game.title)
         } else if starting {
-            if game.platform.runsInSoju {
-                Image(systemName: "play.circle.fill").font(.system(size: 26)).foregroundStyle(.secondary)
-                    .accessibilityLabel("Running " + game.title)
-            } else {
-                ProgressView().controlSize(.small).frame(width: 27, height: 27).accessibilityLabel("Starting " + game.title)
-            }
+            ProgressView().controlSize(.small).frame(width: 27, height: 27).accessibilityLabel("Starting " + game.title)
         } else if game.downloadBlocked || issue != nil {
             action("Details for", game, "info") { selected = game }
         } else {

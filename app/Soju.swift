@@ -57,16 +57,6 @@ enum Launcher: String, CaseIterable, Identifiable {
         case .didim: return "Didim Labs"
         }
     }
-    /// Action for an owned game that is not on this Mac yet.
-    var ownedActionTitle: String {
-        switch self {
-        case .steam: return "Install"
-        case .gog: return "Galaxy"
-        case .xbox: return "Download"
-        case .didim: return "Install"
-        default: return "Open"
-        }
-    }
     var symbol: String {
         switch self {
         case .battlenet: return "bolt.circle.fill"
@@ -103,7 +93,7 @@ enum Launcher: String, CaseIterable, Identifiable {
         // Wine alone resolves the EA junction. Match the versioned client in play.sh.
         let versions = (try? FileManager.default.contentsOfDirectory(at: file, includingPropertiesForKeys: nil)) ?? []
         return versions.sorted { $0.lastPathComponent.localizedStandardCompare($1.lastPathComponent) == .orderedDescending }
-            .map { $0.appendingPathComponent("EA Desktop/EADesktop.exe") }
+            .lazy.map { $0.appendingPathComponent("EA Desktop/EADesktop.exe") }
             .first(where: isFile)
     }
 }
@@ -443,10 +433,6 @@ struct SojuLogo: View {
         if launcher == .xbox { return Image(systemName: launcher.symbol) }
         guard installed.contains(launcher), let image = launcherIcons[launcher.rawValue] else { return nil }
         return Image(nsImage: image)
-    }
-
-    func icon(for launcher: Launcher) -> Image {
-        logo(for: launcher) ?? Image(systemName: launcher.symbol)
     }
 
     // A second Open brings the existing Steam window forward.

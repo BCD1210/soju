@@ -3,6 +3,8 @@ import SwiftUI
 
 private let ko = Locale.preferredLanguages.first?.hasPrefix("ko") == true
 
+private let gardenLocale = Locale(identifier: ko ? "ko_KR" : "en_US")
+
 private func streakTitle(_ days: Int) -> String {
     if days == 0 { return ko ? "소주잔디" : "Soju Garden" }
     return ko ? "\(days)일 연속" : "\(days)-day streak"
@@ -14,6 +16,7 @@ private func streakTitle(_ days: Int) -> String {
 /// first language is Korean, English otherwise.
 struct SojuGardenButton: View {
     @EnvironmentObject var model: SojuModel
+    let green: Color
     @State private var garden = Garden(sessions: [])
     @State private var open = false
     private let refresh = Timer.publish(every: 120, on: .main, in: .common).autoconnect()
@@ -33,11 +36,8 @@ struct SojuGardenButton: View {
             }.frame(height: 44).contentShape(Rectangle())
         }.buttonStyle(.plain)
         .help(ko ? "소주잔디 보기" : "Show Soju Garden")
-        .popover(isPresented: $open, arrowEdge: .trailing) {
-            SojuGardenCard(garden: garden)
-        }
-        .onAppear(perform: reload)
-        .onChange(of: model.launchingGames) { reload() }
+        .popover(isPresented: $open, arrowEdge: .trailing) { SojuGardenCard(garden: garden, green: green) }
+        .onChange(of: model.launchingGames, initial: true) { reload() }
         .onReceive(refresh) { _ in reload() }
     }
 
@@ -50,23 +50,24 @@ struct SojuGardenButton: View {
 
 private struct SojuGardenCard: View {
     let garden: Garden
+    let green: Color
     @State private var showYear = false
     @State private var previewDay: GardenDay?
     @State private var hoverTip = ""
-    @Environment(\.colorScheme) private var scheme
-    // The app's accent (Library.swift, Soju.swift).
-    private var green: Color { scheme == .dark ? Color(red: 0.42, green: 0.83, blue: 0.67) : Color(red: 0.12, green: 0.34, blue: 0.28) }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 13) {
-            HStack(alignment: .top, spacing: 10) {
-                if showYear {
+            if showYear {
+                HStack(alignment: .top, spacing: 10) {
                     Button { showYear = false } label: {
                         Label(ko ? "최근 7일" : "Last 7 days", systemImage: "chevron.left").labelStyle(.iconOnly)
                             .frame(width: 22, height: 22).contentShape(Rectangle())
                     }.buttonStyle(.plain)
                     Text(ko ? "소주잔디" : "Soju Garden").font(.system(size: 17, weight: .semibold))
-                } else {
+                }
+                year
+            } else {
+                HStack(alignment: .top, spacing: 10) {
                     SojuLogo(size: 46)
                     VStack(alignment: .leading, spacing: 3) {
                         Text(streakTitle(garden.streak)).font(.system(size: 19, weight: .bold, design: .rounded))
@@ -78,18 +79,12 @@ private struct SojuGardenCard: View {
                         }.font(.system(size: 12.5)).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.88)
                     }
                 }
-            }
-            if showYear {
-                year
-            } else {
                 week
                 rank
                 HStack {
-                    if garden.bestStreak > 0 {
-                        Text(ko ? "최장 \(garden.bestStreak)일 연속" : "Best streak of \(garden.bestStreak) \(garden.bestStreak == 1 ? "day" : "days")")
-                    } else {
-                        Text(shotRule)
-                    }
+                    let best = garden.bestStreak
+                    let record = ko ? "최장 \(best)일 연속" : "Best streak of \(best) \(best == 1 ? "day" : "days")"
+                    Text(best == 0 ? shotRule : record)
                     Spacer()
                     Button { showYear = true } label: {
                         HStack(spacing: 4) {
@@ -99,9 +94,7 @@ private struct SojuGardenCard: View {
                     }.buttonStyle(.plain)
                 }.font(.system(size: 12)).foregroundStyle(.secondary)
             }
-        }
-        .frame(width: 340)
-        .padding(12)
+        }.frame(width: 340).padding(12)
         .presentationBackground {
             Color(nsColor: .windowBackgroundColor).opacity(0.92)
             green.opacity(0.06)
@@ -114,7 +107,7 @@ private struct SojuGardenCard: View {
             ForEach(days, id: \.date) { day in
                 let today = day.date == days.last?.date
                 let label = today ? (ko ? "오늘" : "Today") :
-                    day.date.formatted(.dateTime.weekday(.abbreviated).locale(Locale(identifier: ko ? "ko_KR" : "en_US")))
+                    day.date.formatted(.dateTime.weekday(.abbreviated).locale(gardenLocale))
                 let detail = tip(day)
                 VStack(spacing: 5) {
                     ShotGlass(level: day.level, accent: green).frame(width: 34, height: 34)
@@ -200,10 +193,8 @@ private struct SojuGardenCard: View {
             if let (next, _) = promotion {
                 let progress = CGFloat(garden.allShots - r.shots) / CGFloat(next.shots - r.shots)
                 GeometryReader { size in
-                    Capsule().fill(Color.primary.opacity(0.10)).overlay(alignment: .leading) {
-                        Capsule().fill(green).frame(width: size.size.width * progress)
-                    }
-                }.frame(height: 4).accessibilityHidden(true)
+                    Capsule().fill(green).frame(width: size.size.width * progress)
+                }.frame(height: 4).background(Color.primary.opacity(0.10), in: Capsule()).accessibilityHidden(true)
             }
         }.help(shotRule)
     }
@@ -241,10 +232,7 @@ private struct SojuGardenCard: View {
     private func grid(_ weeks: ArraySlice<[GardenDay?]>) -> some View {
         let cell: CGFloat = 10, gap: CGFloat = 1.5
         let cal = Calendar.current
-        let f = DateFormatter()
-        f.locale = Locale(identifier: ko ? "ko_KR" : "en_US")
-        f.setLocalizedDateFormatFromTemplate("MMM")
-        let firstDays = weeks.map { $0.first ?? nil }
+        let months = weeks.map { ($0.first ?? nil)?.date.formatted(.dateTime.month(.abbreviated).locale(gardenLocale)) ?? "" }
         return HStack(alignment: .top, spacing: 6) {
             VStack(alignment: .trailing, spacing: gap) {
                 Color.clear.frame(width: 1, height: 12)
@@ -254,15 +242,10 @@ private struct SojuGardenCard: View {
             }
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: gap) {
-                    ForEach(Array(firstDays.enumerated()), id: \.offset) { i, day in
-                        let label: String = {
-                            guard let d = day, i < firstDays.count - 1 else { return "" }
-                            // A single trailing week of the first month has no room for a label.
-                            if i == 0, let next = firstDays[1], !cal.isDate(d.date, equalTo: next.date, toGranularity: .month) { return "" }
-                            let prev = i > 0 ? firstDays[i - 1] : nil
-                            return prev.map { cal.component(.month, from: $0.date) != cal.component(.month, from: d.date) } ?? true
-                                ? f.string(from: d.date) : ""
-                        }()
+                    ForEach(months.indices, id: \.self) { i in
+                        // Leave room for the label and skip a lone first week of the previous month.
+                        let startsMonth = i == 0 || months[i] != months[i - 1]
+                        let label = startsMonth && i + 1 < months.count && months[i] == months[i + 1] ? months[i] : ""
                         Text(label).font(.system(size: 10)).foregroundStyle(.secondary).fixedSize().frame(width: cell, height: 12, alignment: .leading)
                     }
                 }
@@ -302,10 +285,7 @@ private struct SojuGardenCard: View {
     }
 
     private func tip(_ d: GardenDay) -> String {
-        let f = DateFormatter()
-        f.locale = Locale(identifier: ko ? "ko_KR" : "en_US")
-        f.setLocalizedDateFormatFromTemplate(ko ? "MMMdE" : "EMMMd")
-        let date = f.string(from: d.date)
+        let date = d.date.formatted(.dateTime.weekday(.abbreviated).month(.abbreviated).day().locale(gardenLocale))
         if d.minutes == 0 { return date + " · " + (ko ? "안 마심" : "no shots") }
         let shots = ko ? "\(d.shots)잔" : "\(d.shots) \(d.shots == 1 ? "shot" : "shots")"
         return ([date + " · " + shots + ", " + duration(d.minutes)] + (d.titles.isEmpty ? [] : [d.titles.joined(separator: ", ")])).joined(separator: "\n")

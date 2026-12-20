@@ -253,16 +253,13 @@ class LibraryTests(unittest.TestCase):
         self.assertFalse((self.base / 'art').exists())
 
     def test_only_requested_launcher_icons_are_in_the_desktop_snapshot(self):
-        import contextlib
         import io
-        from unittest.mock import patch
         client = self.put(self.base / 'Program Files/Store/client.exe', b'MZ')
         link = self.base / 'link.exe'
         link.symlink_to(client)
         def listing(*args):
-            output = io.StringIO()
             argv = ['game-library.py', 'list', '--base', str(self.base), *args]
-            with patch('sys.argv', argv), contextlib.redirect_stdout(output):
+            with patch('sys.argv', argv), patch('sys.stdout', new_callable=io.StringIO) as output:
                 library.main()
             return json.loads(output.getvalue())
         with patch.object(library, 'executable_icon', return_value='cached.ico') as extract:
