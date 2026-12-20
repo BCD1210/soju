@@ -12,7 +12,7 @@ import re
 import sqlite3
 import sys
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from game_artwork import executable_icon
+from game_artwork import executable_icon, galaxy_covers, steam_covers
 import soju_anticheat
 from urllib.parse import quote
 
@@ -177,8 +177,56 @@ def protobuf(data):
     return result
 
 
+def xbox_tile(folder):
+    """Use a package-declared tile only when the Xbox catalog has no cover."""
+    import xml.etree.ElementTree as ET
+    for name, element in (('MicrosoftGame.config', 'shellvisuals'), ('AppxManifest.xml', 'visualelements')):
+        try:
+            path = case_path(folder, [name])
+            if path.is_symlink() or not path.is_file() or path.stat().st_size > 4 * 1024 * 1024: continue
+            data = read_bytes(path)
+            if b'<!DOCTYPE' in data.replace(b'\0', b''): continue
+            node = next(n for n in ET.fromstring(data).iter() if n.tag.rsplit('}', 1)[-1].casefold() == element)
+        except (OSError, ValueError, LookupError, StopIteration, ET.ParseError): continue
+        attrs = {k.rsplit('}', 1)[-1].casefold(): v for k, v in node.attrib.items()}
+        for key in ('square480x480logo', 'square150x150logo', 'storelogo'):
+            rel = PureWindowsPath(attrs.get(key, ''))
+            if rel.anchor or ':' in str(rel) or rel.suffix.lower() != '.png': continue
+            try:
+                tile = case_path(folder, rel.parts)
+                if tile.resolve() != folder.resolve() / tile.relative_to(folder): continue
+                if not tile.is_file() or not 0 < tile.stat().st_size < MAX_METADATA: continue
+                with tile.open('rb') as stream:
+                    if stream.read(8) == b'\x89PNG\r\n\x1a\n': return str(tile)
+            except (OSError, RuntimeError, ValueError): continue
+
+
 def first_file(paths):
     return next((str(p) for p in paths if p.is_file()), None)
+
+
+def battle_products(path):
+    """The Agent lists products here before installation finishes. Use only as metadata."""
+    try: entries = read_json(path)['installed']
+    except (OSError, ValueError, KeyError, RecursionError): return {}
+    if not isinstance(entries, list): return {}
+    products = {}
+    for row in entries:
+        if not isinstance(row, dict) or not isinstance(row.get('product_id'), str): continue
+        key = row['product_id'].casefold()
+        if key: products[key] = row if key not in products else {}  # Ambiguous matches stay out.
+    return products
+
+
+def battle_icon(product, folder, location, cache):
+    """Read only the icon named by the Agent inside this game's own install."""
+    try:
+        relative = PureWindowsPath(product['icon_path']).relative_to(PureWindowsPath(folder))
+        icon = case_path(location, relative.parts)
+        if not icon.is_file() or not icon.resolve().is_relative_to(location.resolve()): return None
+        if icon.suffix.lower() == '.ico': return str(icon)
+        if icon.suffix.lower() == '.exe': return executable_icon(icon, cache)
+    except (KeyError, ValueError, TypeError, OSError, RuntimeError): return None
 
 
 PLAYS = Path(__file__).resolve().parent.parent / 'site' / 'soju-plays.json'
@@ -200,6 +248,7 @@ class Library:
         if (self.base / 'steam-gptk').is_file() and \
                 (self.base / 'steam-gptk-bottle/drive_c' / CLIENTS['steam']).is_file():
             self.folders['steam'] = 'steam-gptk-bottle'
+        self.steam_client = (self.base / self.folders['steam'] / 'drive_c' / CLIENTS['steam']).parent
         self.games, self.warnings = {}, []
         self.denied_games = None
 
@@ -246,8 +295,7 @@ class Library:
 
     def steam(self, appid='*'):
         prefix = self.base / self.folders['steam']
-        client = prefix / 'drive_c/Program Files (x86)/Steam'
-        artroot = client / 'appcache/librarycache'
+        client = self.steam_client
         roots = {client}
         for f in [client / 'steamapps/libraryfolders.vdf', client / 'config/libraryfolders.vdf']:
             if not f.is_file(): continue
@@ -270,10 +318,8 @@ class Library:
                     folder = PureWindowsPath(item['installdir'])
                     if folder.drive: raise ValueError('invalid relative path')
                     location = case_path(root / 'steamapps/common', folder.parts)
-                    art = first_file(artroot / name for name in (f'{uid}/library_600x900.jpg', f'{uid}_library_600x900.jpg',
-                                                                 f'{uid}/header.jpg', f'{uid}_header.jpg'))
                     ready = bool(int(item.get('StateFlags', '0')) & 4)
-                    self.add('steam', uid, item['name'], location, ['steam://rungameid/' + uid], art, ready)
+                    self.add('steam', uid, item['name'], location, ['steam://rungameid/' + uid], ready=ready)
                 except (OSError, ValueError, KeyError, TypeError, AttributeError):
                     self.warn('steam', 'An installation record could not be read. Refresh after Steam finishes updating.')
 
@@ -331,21 +377,30 @@ class Library:
         path = prefix / 'drive_c/ProgramData/Battle.net/Agent/product.db'
         if not path.is_file(): return
         records = protobuf(read_bytes(path)).get(1, [])
+        products = battle_products(path.with_name('aggregate.json'))
         for record in records:
             try:
                 fields = protobuf(record)
                 uid = fields[1][0].decode('utf-8')
                 if uid in ('agent', 'battle.net', 'bna'): continue
                 settings = protobuf(fields[3][0])
-                location = windows_path(prefix, settings[1][0].decode('utf-8'))
+                folder = settings[1][0].decode('utf-8')
+                location = windows_path(prefix, folder)
                 # An Agent record can outlive an uninstall or partial download.
                 # A game moved to another drive (scripts/game-storage.py) stays listed while unplugged.
                 unplugged = location.is_symlink() and not location.exists()
                 # Diablo Immortal has no .build.info; Battle.net leaves .product.db in every finished install.
                 if not unplugged and not any((location / mark).is_file() for mark in ('.build.info', '.product.db')): continue
+                # Agent metadata uses field 2 (product ID). Launch codes still use the UID.
+                product_id = fields.get(2, [b''])[0]
+                key = product_id.decode('utf-8', 'replace') if product_id and isinstance(product_id, bytes) else uid
+                product = products.get(key.casefold(), {})
                 title, code = BNET.get(uid.casefold(), (location.name, None))
+                name = product.get('name')
+                if isinstance(name, str) and name.strip(): title = name
                 arguments = ['--exec=launch ' + code] if code else []
-                art = first_file(sorted(location.glob('*.ico')))
+                art = battle_icon(product, folder, location, self.base / 'library-artwork')
+                art = art or first_file(sorted(location.glob('*.ico')))
                 if not art:
                     executables = [p for p in location.glob('*.exe') if not any(word in p.name.lower() for word in ('launcher', 'uninstall', 'error', 'crash'))]
                     executables.sort(key=lambda p: p.stat().st_size, reverse=True)
@@ -422,6 +477,7 @@ class Library:
                     item = read_json(location / '.soju-xbox-install.json')
                     if item.get('schema') != 1 or item.get('product_id') != uid: raise ValueError('mismatched Xbox ID')
                     title, ready = item.get('title') or uid, True
+                    art = art or xbox_tile(location)
                 else:
                     title, ready = uid, False
                 self.add('xbox', uid, title, location, ['run', uid], art, ready)
@@ -482,6 +538,13 @@ class Library:
         accounts = self._load()
         try: location = xbox_locations.describe()
         except (OSError, ValueError, KeyError, TypeError): location = None
+        # Only the library view needs cover art. Resolve installed and imported games together.
+        for store, root, covers in (('steam', self.steam_client / 'appcache/librarycache', steam_covers),
+                                    ('gog', self.base / self.folders['gog'] / 'drive_c', galaxy_covers)):
+            ids = {key.partition(':')[2] for key in self.games if key.startswith(store + ':')}
+            if not ids: continue
+            for uid, art in covers(root, ids).items():
+                if art: self.games[store + ':' + uid]['artwork'] = art
         for key, players in soju_players().items():
             if key in self.games: self.games[key]['players'] = players
         return {'accounts': accounts, 'games': [{k: v for k, v in g.items() if k != 'arguments'}

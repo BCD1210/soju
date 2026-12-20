@@ -210,6 +210,39 @@ class XboxLibraryTests(unittest.TestCase):
             art.parent.mkdir(parents=True)
             art.write_text('')
 
+    def test_package_tile_fills_a_missing_cover_and_yields_to_the_catalog(self):
+        folder = self.downloaded()
+        (folder / 'Tiles').mkdir()
+        large = folder / 'Tiles/Banner.png'
+        small = folder / 'Tiles/Badge.png'
+        for tile in (large, small): tile.write_bytes(b'\x89PNG\r\n\x1a\n')
+        (folder / 'MicrosoftGame.config').write_text(
+            r'<Game><ShellVisuals Square150x150Logo="Tiles\Badge.png" Square480x480Logo="tiles\Banner.png"/></Game>')
+        self.assertTrue(large.samefile(self.lib.scan()['games'][0]['artwork']))
+        large.write_bytes(b'broken')
+        self.assertEqual(self.lib.scan()['games'][0]['artwork'], str(small))
+        cover = self.base / 'library-artwork' / ('xbox-' + SILKSONG + '.jpg')
+        cover.parent.mkdir()
+        cover.write_bytes(b'catalog')
+        self.assertEqual(self.lib.scan()['games'][0]['artwork'], str(cover))
+
+    def test_package_tile_stays_in_the_download_and_handles_bad_metadata(self):
+        folder = self.downloaded()
+        manifest = folder / 'microsoftgame.config'
+        tile = folder / 'tile.png'
+        tile.write_bytes(b'\x89PNG\r\n\x1a\n')
+        (folder / 'linked.png').symlink_to(tile)
+        (folder.parent / 'outside.png').write_bytes(tile.read_bytes())
+        for value in ('../outside.png', 'linked.png', 'C:/tile.png', '/tile.png', 'https://example.com/tile.png'):
+            manifest.write_text(f'<Game><ShellVisuals StoreLogo="{value}"/></Game>')
+            self.assertIsNone(self.lib.scan()['games'][0]['artwork'])
+        manifest.write_text('<incomplete')
+        (folder / 'AppxManifest.xml').write_text(
+            '<Package xmlns:uap="urn:example"><uap:VisualElements Square150x150Logo="tile.png"/></Package>')
+        result = self.lib.scan()
+        self.assertFalse(result['warnings'])
+        self.assertEqual(result['games'][0]['artwork'], str(tile))
+
     def test_downloaded_game_plays_through_xbox_script(self):
         folder = self.downloaded()
         self.engine()
