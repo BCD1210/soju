@@ -167,7 +167,7 @@ extension SojuModel {
                 SteamWebSession.clear { [weak self] in
                     DispatchQueue.main.async {
                         self?.accountBusy = false
-                        self?.accountMessage = "Steam disconnected. Installed games are kept."
+                        self?.accountMessage = "Steam library disconnected. Installed games are kept."
                         self?.reloadAccountLibrary()
                     }
                 }
@@ -461,17 +461,21 @@ struct AccountsView: View {
         var parts = [!installed ? "Not installed" : count == 0 ? "Installed" : count == 1 ? "1 game installed" : String(count) + " games installed"]
         if Self.imported.contains(launcher) {
             if let value = summary(launcher) { parts.append(summaryLine(value)) }
-            else if launcher == .gog && !usersMessage.isEmpty && installed { parts.append(usersMessage) }
-            else { parts.append(launcher == .steam && !installed ? "sign in works without installing" : "not signed in") }
+            else if launcher == .steam {
+                // The optional web import tells us nothing about the Windows client's session.
+                if !installed { parts.append("can import games without installing") }
+            } else if launcher == .gog && !usersMessage.isEmpty && installed { parts.append(usersMessage) }
+            else { parts.append("not signed in") }
         }
         return parts.joined(separator: " · ")
     }
 
-    /// One main button per store, the next step for it: install, then sign in, then open or sync.
+    /// Opening Steam and importing its library are independent actions.
     private func storeRow(_ launcher: Launcher) -> some View {
         let installed = model.installed.contains(launcher)
         let connected = summary(launcher) != nil
         let importable = Self.imported.contains(launcher)
+        let importFirst = installed && importable && !connected && launcher != .steam
         let running = model.launching.contains(launcher)
         // A second Open brings the existing Steam window forward.
         let openDisabled = model.busy || (running && launcher != .steam)
@@ -485,32 +489,35 @@ struct AccountsView: View {
                     .buttonStyle(.borderedProminent).disabled(model.busy || !launcher.supportedHere)
                     .help(launcher.supportedHere ? "" : launcher.title + " games need macOS " + String(launcher.minimumMacOS ?? 0) + " or later. Update macOS in System Settings › General › Software Update.")
                     .accessibilityLabel("Install " + launcher.title)
-            } else if importable && !connected {
+            } else if importFirst {
                 Button(launcher == .gog ? "Import games" : "Sign in") { signIn(launcher) }
                     .buttonStyle(.borderedProminent).disabled(model.accountBusy || (launcher == .gog && gogBlocked))
                     .accessibilityLabel("Sign in to " + launcher.title)
             } else if launcher.opensAWindow {
-                Button(running ? "Running" : "Open") { model.launch(launcher) }
+                let title = launcher == .steam ? "Open Steam" : (running ? "Running" : "Open")
+                Button(title) { model.launch(launcher) }
                     .disabled(openDisabled).accessibilityLabel("Open " + launcher.title)
             } else {
                 Button("Sync") { signIn(launcher) }.disabled(model.accountBusy).accessibilityLabel("Sync " + launcher.title)
             }
             more {
-                if installed && launcher.opensAWindow && importable && !connected {
+                if importFirst && launcher.opensAWindow {
                     Button("Open " + launcher.title) { model.launch(launcher) }.disabled(openDisabled)
                 }
-                if importable && (connected ? launcher.opensAWindow : !installed) {
-                    Button(connected ? "Sync owned games" : launcher == .gog ? "Import owned games" : "Sign in to see owned games") { signIn(launcher) }
+                if importable && (connected ? launcher.opensAWindow : !importFirst) {
+                    let label = launcher == .xbox ? "Sign in to see owned games" : "Import owned games…"
+                    Button(connected ? "Sync owned games" : label) { signIn(launcher) }
                         .disabled(model.accountBusy || (launcher == .gog && (gogBlocked || !installed)) || (launcher == .xbox && !installed))
                 }
                 if launcher == .gog { Button("Refresh account list", action: loadUsers).disabled(userTask != nil) }
                 if launcher == .battlenet {
                     Button("Use Existing Battle.net Game…") { account(.battlenet) { model.importBattlenetGame() } }.disabled(model.busy)
                 }
-                if launcher == .steam && !connected {
-                    Button("Clear saved sign-in") { account(.steam) { model.forgetAccount(.steam) } }.disabled(model.accountBusy)
-                }
-                if connected {
+                if launcher == .steam {
+                    Button(connected ? "Disconnect library" : "Clear saved library sign-in") {
+                        account(.steam) { model.forgetAccount(.steam) }
+                    }.disabled(model.accountBusy)
+                } else if connected {
                     Button(launcher == .xbox ? "Sign Out…" : "Disconnect account") {
                         if launcher == .xbox { confirmDisconnect = true } else { account(launcher) { model.forgetAccount(launcher) } }
                     }.disabled(model.accountBusy)

@@ -223,9 +223,11 @@ scripts/setup-steam-games.sh      # verified download + private DXMT/winemac run
 scripts/play.sh steam             # play
 ```
 
-If Steam is open behind Soju, click **Running** in its Stores row. If the
-row shows **Sign in**, choose **Open Steam** from the row’s menu. Both
-actions bring the existing window forward without repeating setup.
+In **Stores**, click **Open Steam** to start Steam or bring its window
+forward. Installed games appear in Soju automatically. To include games
+you own but haven't installed, choose **… → Import owned games…** in the
+Steam row. This optional web sign-in is separate from the Steam client.
+Choose **Sync owned games** from the same menu to refresh the import.
 
 ### Repairing and removing Steam
 

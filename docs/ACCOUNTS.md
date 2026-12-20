@@ -9,18 +9,22 @@ Soju 1.6 adds owned-library imports and store discovery to the native app.
 | Search results inside Soju | Yes | Yes | Official store link | Official store link |
 | Purchases and downloads | Official client/store | Official client/store | Official client/store | Official client/store |
 
-## Connect Steam
+## Import your Steam library
 
-1. Open **Accounts → Sign in to Steam** in Soju.
+Use **Open Steam** in **Stores** to open the Windows client. Soju finds
+installed games without a web sign-in. The optional import adds games you own but haven't installed.
+
+1. Choose **… → Import owned games…** on the Steam row in **Stores**.
 2. Complete sign-in on the official Steam page, including QR sign-in or Steam Guard if requested.
 3. Soju imports the signed-in account's game list when it becomes available.
-4. Later, **Sync Steam library** opens the same flow and reuses the web session while Steam allows it.
+4. Later, **Sync owned games** opens the same flow and reuses the web session while Steam allows it.
    If the page cannot finish loading, choose **Retry import**. Cancel keeps the previous import.
 
 No personal API key or profile URL is required. The sign-in window shows the current official Steam host.
 Your password and Steam Guard entries go to Steam's own page; Soju does not provide a password form or read its fields.
 WebKit keeps the web session in Soju's local website data, separate from your browser and Steam client.
-Disconnect removes this local session. It does not log out other browsers or the official launcher.
+**Disconnect library** removes this local session and the imported list. Before an import succeeds,
+**Clear saved library sign-in** clears just the web session. Other browsers and the Steam client stay signed in.
 
 The importer reads the signed-in user's All Games page or calls Valve's
 [GetOwnedGames service](https://partner.steamgames.com/doc/webapi/iplayerservice#GetOwnedGames)

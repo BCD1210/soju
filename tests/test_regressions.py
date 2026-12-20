@@ -345,6 +345,19 @@ sys.exit(7 if os.environ.get('FAIL_BUILD') == '1' else 0)
         self.assertIn('task(["game-install", game.id]', body)
         self.assertIn("launchingGames.insert(game.id)", body)
 
+    def test_installed_steam_opens_independently_of_library_import(self):
+        stores = (ROOT / "app/Accounts.swift").read_text()
+        status = stores.split("private func status(", 1)[1].split("return parts.joined", 1)[0]
+        steam = status.split("else if launcher == .steam {", 1)[1].split("} else", 1)[0]
+        self.assertNotIn("not signed in", steam)
+        row = stores.split("private func storeRow(", 1)[1].split("private func signIn(", 1)[0]
+        primary, menu = row.split("more {", 1)
+        self.assertIn("importFirst = installed && importable && !connected && launcher != .steam", primary)
+        self.assertIn('launcher == .steam ? "Open Steam"', primary)
+        self.assertIn("model.launch(launcher)", primary)
+        self.assertIn("Import owned games", menu)
+        self.assertIn("Sync owned games", menu)
+
     def test_launcher_opening_status_clears_and_quit_is_not_trapped(self):
         # Opening a store launcher must not leave the status bar stuck on "Opening Steam…" forever,
         # and quitting while an operation is busy must offer "Quit Anyway" instead of trapping the user.
