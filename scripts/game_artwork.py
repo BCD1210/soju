@@ -1,21 +1,25 @@
 """Find artwork already on disk. Never downloads images."""
 import hashlib
-import os
 from pathlib import Path
 import re
 from stat import S_ISREG
 import struct
 
 
+def children(folder):
+    """Missing, inaccessible and linked cache directories have no usable entries."""
+    try: return [] if folder.is_symlink() else list(folder.iterdir())
+    except OSError: return []
+
+
 def newest_image(paths):
     """Skip links, incomplete files and error pages saved under an image name."""
     newest, modified = None, None
-    for path in paths:
-        try: info = path.lstat()
-        except OSError: continue
-        if not S_ISREG(info.st_mode) or not 12 <= info.st_size < 16 * 1024 * 1024: continue
-        if modified is not None and info.st_mtime_ns <= modified: continue
+    for path in sorted(paths):
         try:
+            info = path.lstat()
+            if not S_ISREG(info.st_mode) or not 12 <= info.st_size < 16 * 1024 * 1024: continue
+            if modified is not None and info.st_mtime_ns <= modified: continue
             with path.open('rb', buffering=0) as stream: head = stream.read(12)
         except OSError: continue
         if head.startswith((b'\xff\xd8\xff', b'\x89PNG\r\n\x1a\n')) or (head[:4] == b'RIFF' and head[8:] == b'WEBP'):
@@ -24,62 +28,42 @@ def newest_image(paths):
 
 
 def steam_artwork(cache, uid):
-    """Steam stores art under <appid>/<asset hash>, <appid>, or an <appid>_ prefix."""
+    """Prefer portraits across all three layouts before trying wide headers."""
     if not re.fullmatch(r'[0-9]{1,10}', uid): return None
-    app = cache / uid
-    try:
-        if cache.is_symlink(): return None
-        entries = [] if app.is_symlink() else sorted(app.iterdir())
-    except OSError: entries = []
-    # Only descend one level into asset hashes. Never search the whole cache by title.
-    for path in entries.copy():
-        if not re.fullmatch(r'[0-9a-fA-F]{40}', path.name): continue
-        try:
-            if not path.is_symlink(): entries.extend(sorted(path.iterdir()))
-        except OSError: continue
-    # Prefer a portrait across all layouts before falling back to a wide header.
-    portraits = ('library_capsule.jpg', 'library_capsule_2x.jpg', 'library_600x900.jpg',
-                 'library_600x900_2x.jpg', 'portrait.png')
-    headers = ('library_header.jpg', 'library_header_2x.jpg', 'header.jpg', 'header_2x.jpg')
-    for names in (portraits, headers):
-        paths = [path for path in entries if path.name in names]
-        art = newest_image(paths + [cache / (uid + '_' + name) for name in names])
-        if art: return art
-    return None
+    files = children(cache / uid)
+    hashes = [p for p in files if re.fullmatch(r'[0-9a-fA-F]{40}', p.name)]
+    for folder in hashes: files.extend(children(folder))
+    def image(*names):
+        paths = [f for f in files if f.name in names]
+        return newest_image(paths + [cache / (uid + '_' + name) for name in names])
+    portrait = image('library_capsule.jpg', 'library_capsule_2x.jpg', 'library_600x900.jpg',
+                     'library_600x900_2x.jpg', 'portrait.png')
+    return portrait or image('library_header.jpg', 'library_header_2x.jpg', 'header.jpg', 'header_2x.jpg')
 
 
-def steam_cached_ids(cache):
-    """Most games in a large account may never have been installed on this Mac."""
-    try:
-        if cache.is_symlink(): return set()
-        return {name.partition('_')[0] for name in os.listdir(cache)}
-    except OSError: return set()
+def steam_covers(cache, ids):
+    """Avoid probing the disk for every game in a large imported account."""
+    cached = {p.name.partition('_')[0] for p in children(cache)}
+    return {uid: steam_artwork(cache, uid) for uid in ids & cached}
 
 
 def galaxy_covers(drive, ids):
     """Galaxy keeps its vertical covers under webcache/<user>/gog/<product>."""
-    if not ids: return {}
     found = {}
-    try:
-        resolved_drive = drive.resolve()
-        roots = [drive / 'ProgramData']
-        if not (drive / 'users').is_symlink():
-            roots.extend(p / 'AppData/Local' for p in (drive / 'users').glob('*'))
-    except (OSError, RuntimeError): return {}
+    roots = [drive / 'ProgramData'] + [p / 'AppData/Local' for p in children(drive / 'users')]
     for root in roots:
         cache = root / 'GOG.com/Galaxy/webcache'
         try:
-            if not cache.is_dir() or cache.resolve() != resolved_drive / cache.relative_to(drive): continue
-            for user in cache.iterdir():
-                store = user / 'gog'
-                if not re.fullmatch('[0-9]+', user.name) or user.is_symlink() or store.is_symlink(): continue
-                for game in store.glob('*'):
-                    if game.name not in ids or game.is_symlink(): continue
-                    for path in game.glob('*_glx_vertical_cover.*'):
+            if cache.resolve() != drive.resolve() / cache.relative_to(drive): continue
+            for user in children(cache):
+                if not re.fullmatch('[0-9]+', user.name) or user.is_symlink(): continue
+                for game in children(user / 'gog'):
+                    if game.name not in ids: continue
+                    for path in children(game):
                         if re.fullmatch(r'[a-fA-F0-9]{32,64}_glx_vertical_cover\.(webp|png|jpe?g)', path.name):
                             found.setdefault(game.name, []).append(path)
         except (OSError, RuntimeError): continue
-    return {uid: newest_image(sorted(paths)) for uid, paths in found.items()}
+    return {uid: newest_image(paths) for uid, paths in found.items()}
 
 
 def executable_icon(executable, cache):

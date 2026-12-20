@@ -13,6 +13,7 @@ JPEG = b'\xff\xd8\xff\xe0\x00\x10JFIF\x00\x01'
 spec = importlib.util.spec_from_file_location('library', ROOT / 'scripts/game-library.py')
 library = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(library)
+from library_services import save_account
 
 
 def field(n, data):
@@ -82,22 +83,19 @@ class LibraryTests(unittest.TestCase):
         self.put(cache / '123/library_capsule.jpg', '<html>Not found</html>')
         game, = self.lib.scan()['games']
         self.assertEqual(game['artwork'], str(poster))
-        self.assertEqual(self.lib.command('steam:123')[-1], 'steam://rungameid/123')
 
     def test_steam_launch_skips_artwork_for_installed_and_imported_games(self):
-        from library_services import save_account
         self.steam()
         save_account(self.base, 'steam', [dict(id='steam:456', title='In my account')], 'Steam')
-        with patch.object(library, 'steam_artwork', side_effect=AssertionError), \
-             patch.object(library, 'steam_cached_ids', side_effect=AssertionError), \
+        with patch.object(library, 'steam_covers', side_effect=AssertionError), \
              patch.object(library, 'galaxy_covers', side_effect=AssertionError):
             self.assertEqual(self.lib.command('steam:123')[-1], 'steam://rungameid/123')
             self.assertEqual(self.lib.lookup('steam:456')['title'], 'In my account')
+            self.lib.steam()  # The play-time watcher reads paths directly.
 
     def test_steam_cache_layouts_and_owned_games(self):
-        from library_services import save_account
         save_account(self.base, 'steam', [dict(id='steam:123', title='In my account')], 'Steam')
-        cache = self.base / 'steam-bottle/drive_c/Program Files (x86)/Steam/appcache/librarycache'
+        cache = self.lib.steam_client / 'appcache/librarycache'
         for name in ('123_library_600x900.jpg', '123/library_600x900.jpg', '123/header.jpg',
                      '123_header.jpg', '123/' + 'B' * 40 + '/library_header.jpg',
                      '123/' + '0' * 40 + '/library_capsule_2x.jpg', '123/portrait.png', '123_portrait.png'):
@@ -265,7 +263,6 @@ class LibraryTests(unittest.TestCase):
         self.assertIsNone(entry['blocked'])
 
     def test_galaxy_vertical_covers_for_installed_and_imported_games(self):
-        from library_services import save_account
         self.gog()
         drive = self.base / 'gog-bottle/drive_c'
         icon = self.put(drive / 'Custom/GOG game/goggame-77.ico', 'icon')
@@ -275,9 +272,8 @@ class LibraryTests(unittest.TestCase):
         webp = b'RIFF\x24\x00\x00\x00WEBP'
         installed = self.put(drive / 'ProgramData' / cache / '77' / name, webp)
         owned = self.put(drive / 'users/Player/AppData/Local' / cache / '78' / name, webp)
-        self.lib.scan()
-        self.assertEqual(self.lib.games['gog:77']['artwork'], str(installed))
-        self.assertEqual(self.lib.games['gog:78']['artwork'], str(owned))
+        covers = {g['id']: g['artwork'] for g in self.lib.scan()['games']}
+        self.assertEqual(covers, {'gog:77': str(installed), 'gog:78': str(owned)})
         self.assertIn('/gameId=77', self.lib.command('gog:77'))
         installed.unlink(); installed.symlink_to(owned)
         self.put(installed.with_name('b'*64 + '_glx_logo.webp'), webp)
@@ -286,8 +282,7 @@ class LibraryTests(unittest.TestCase):
         user = drive / 'ProgramData/GOG.com/Galaxy/webcache/321'
         self.put(self.base / 'elsewhere/gog/77' / name, webp)
         user.symlink_to(self.base / 'elsewhere')
-        self.lib.scan()
-        self.assertEqual(self.lib.games['gog:77']['artwork'], str(icon))
+        self.assertEqual(self.lib.scan()['games'][0]['artwork'], str(icon))
 
     def test_invalid_record_does_not_hide_other_platforms(self):
         root, _ = self.steam(); self.epic(); self.bnet()
