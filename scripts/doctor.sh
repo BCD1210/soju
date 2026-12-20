@@ -67,6 +67,11 @@ if [ -x "$ENGINE/bin/wine" ]; then
     info "engine pin not found in $ROOT/scripts/update.sh"
   elif [ "$pinned" = "$tag" ]; then pass "engine is the release these scripts use ($pinned)"
   else warn "these scripts use engine $pinned, installed is ${tag:-unknown} (run: soju update)"; fi
+  if [ -f "$ENGINE/lib/wine/i386-windows/ntdll.dll" ] && [ -f "$ENGINE/lib/wine/i386-windows/esent.dll" ]; then
+    pass "32-bit Wine DLLs present (i386-windows)"
+  else
+    fail "32-bit Wine DLLs missing from $ENGINE/lib/wine/i386-windows (Battle.net needs esent.dll; repair: soju update)"
+  fi
 else
   fail "engine not installed (run: soju install)"
 fi

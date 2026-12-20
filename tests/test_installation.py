@@ -606,5 +606,14 @@ class DownloadCheckTests(unittest.TestCase):
             self.assertEqual(text.count("fetch_checked \"$") + text.count("fetch_checked https"), count, script)
             self.assertNotIn(".part\" && mv", text, script)
 
+
+    def test_doctor_and_update_detect_missing_32bit_engine_dlls(self):
+        doctor = (ROOT / "scripts/doctor.sh").read_text(encoding="utf-8")
+        update = (ROOT / "scripts/update.sh").read_text(encoding="utf-8")
+        for script in (doctor, update):
+            self.assertIn("lib/wine/i386-windows/esent.dll", script)
+            self.assertIn("lib/wine/i386-windows/ntdll.dll", script)
+
+
 if __name__ == "__main__":
     unittest.main()

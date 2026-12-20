@@ -47,8 +47,10 @@ class D2RMacOSTests(unittest.TestCase):
         ext = self.engine / 'lib/external'
         (ext / 'D3DMetal.framework').mkdir(parents=True)
         (ext / 'libd3dshared.dylib').touch()
-        for arch in ('x86_64-windows', 'x86_64-unix'):
+        for arch in ('x86_64-windows', 'x86_64-unix', 'i386-windows'):
             (self.engine / 'lib/wine' / arch).mkdir(parents=True)
+        for name in ('ntdll.dll', 'esent.dll'):
+            (self.engine / 'lib/wine/i386-windows' / name).touch()
         for name in ('d3d11', 'd3d12', 'dxgi'):
             (self.engine / 'lib/wine/x86_64-windows' / (name + '.dll')).write_text('D3DMetalDLLsBase')
             (self.engine / 'lib/wine/x86_64-unix' / (name + '.so')).symlink_to('../../external/libd3dshared.dylib')

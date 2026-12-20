@@ -141,10 +141,17 @@ fi
 TAG="$ENGINE_TAG"
 CUR=$(cat "$ENGINE/.soju-engine-release" 2>/dev/null || echo "")
 
-if [ -n "$CUR" ] && [ "$CUR" = "$TAG" ]; then
+ENGINE_COMPLETE=1
+if [ ! -f "$ENGINE/lib/wine/i386-windows/ntdll.dll" ] || [ ! -f "$ENGINE/lib/wine/i386-windows/esent.dll" ]; then
+  ENGINE_COMPLETE=0
+fi
+
+if [ -n "$CUR" ] && [ "$CUR" = "$TAG" ] && [ "$ENGINE_COMPLETE" = 1 ]; then
   echo "  engine is up to date ($TAG)"; complete_gptk; exit 0
 fi
-if [ -z "$CUR" ]; then
+if [ "$ENGINE_COMPLETE" = 0 ]; then
+  echo "  installed engine is missing 32-bit Wine DLLs (i386-windows); re-downloading $TAG"
+elif [ -z "$CUR" ]; then
   echo "  installed engine version is not recorded; latest is $TAG"
   if [ -e "$TTY" ] && [ -z "${SOJU_UPDATE_ENGINE:-}" ]; then
     read -r -p "  Re-download the engine to be sure? (~350MB) [Y/n]: " a < "$TTY" || a=n
