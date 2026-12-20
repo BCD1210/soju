@@ -1,5 +1,6 @@
 import importlib.util
 import json
+import os
 from pathlib import Path
 import sqlite3
 import subprocess
@@ -8,6 +9,7 @@ import unittest
 from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
+JPEG = b'\xff\xd8\xff\xe0\x00\x10JFIF\x00\x01'
 spec = importlib.util.spec_from_file_location('library', ROOT / 'scripts/game-library.py')
 library = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(library)
@@ -51,10 +53,11 @@ class LibraryTests(unittest.TestCase):
         self.put(self.base / 'epic-bottle/drive_c/Games/Epic/Game.exe', '')
         self.put(self.base / 'epic-bottle/drive_c/ProgramData/Epic/EpicGamesLauncher/Data/Manifests' / (uid + '.item'), json.dumps(item))
 
-    def bnet(self, uid='osi', folder='Diablo'):
+    def bnet(self, uid='osi', folder='Diablo', product=None):
         prefix = self.base / 'bottle'
         self.put(prefix / 'drive_c/Games' / folder / '.build.info', 'build')
-        record = field(1, uid.encode()) + field(3, field(1, ('C:/Games/' + folder).encode()))
+        record = field(1, uid.encode()) + (field(2, product.encode()) if product else b'')
+        record += field(3, field(1, ('C:/Games/' + folder).encode()))
         self.put(prefix / 'drive_c/ProgramData/Battle.net/Agent/product.db', field(1, record))
 
     def gog(self, uid='77', name='GOG game'):
@@ -68,6 +71,70 @@ class LibraryTests(unittest.TestCase):
             db.execute('INSERT INTO InstalledBaseProducts VALUES (?, ?)', (uid, 'C:\\Custom\\GOG game'))
             db.execute('INSERT INTO Products VALUES (?, ?)', (uid, name))
         return database
+
+    def test_steam_prefers_a_cached_poster_even_with_a_newer_header(self):
+        root, _ = self.steam()
+        cache = root / 'appcache/librarycache'
+        old = self.put(cache / '123' / ('a' * 40) / 'library_600x900.jpg', JPEG)
+        os.utime(old, (1, 1))
+        poster = self.put(cache / '123' / ('f' * 40) / 'library_capsule.jpg', JPEG)
+        self.put(cache / '123_header.jpg', JPEG)
+        self.put(cache / '123/library_capsule.jpg', '<html>Not found</html>')
+        game, = self.lib.scan()['games']
+        self.assertEqual(game['artwork'], str(poster))
+        self.assertEqual(self.lib.command('steam:123')[-1], 'steam://rungameid/123')
+
+    def test_steam_launch_skips_artwork_for_installed_and_imported_games(self):
+        from library_services import save_account
+        self.steam()
+        save_account(self.base, 'steam', [dict(id='steam:456', title='In my account')], 'Steam')
+        with patch.object(library, 'steam_artwork', side_effect=AssertionError), \
+             patch.object(library, 'steam_cached_ids', side_effect=AssertionError), \
+             patch.object(library, 'galaxy_covers', side_effect=AssertionError):
+            self.assertEqual(self.lib.command('steam:123')[-1], 'steam://rungameid/123')
+            self.assertEqual(self.lib.lookup('steam:456')['title'], 'In my account')
+
+    def test_steam_cache_layouts_and_owned_games(self):
+        from library_services import save_account
+        save_account(self.base, 'steam', [dict(id='steam:123', title='In my account')], 'Steam')
+        cache = self.base / 'steam-bottle/drive_c/Program Files (x86)/Steam/appcache/librarycache'
+        for name in ('123_library_600x900.jpg', '123/library_600x900.jpg', '123/header.jpg',
+                     '123_header.jpg', '123/' + 'B' * 40 + '/library_header.jpg',
+                     '123/' + '0' * 40 + '/library_capsule_2x.jpg', '123/portrait.png', '123_portrait.png'):
+            with self.subTest(name=name):
+                picture = self.put(cache / name, b'\x89PNG\r\n\x1a\n\x00\x00\x00\r' if name.endswith('.png') else JPEG)
+                game, = self.lib.scan()['games']
+                self.assertEqual(game['artwork'], str(picture))
+                self.assertFalse(game['install_path'])
+                picture.unlink()
+
+    def test_steam_ignores_incomplete_unrelated_and_linked_assets(self):
+        root, _ = self.steam()
+        cache = root / 'appcache/librarycache'
+        other = self.put(cache / '1234' / ('a' * 40) / 'library_capsule.jpg', JPEG)
+        self.put(cache / '123' / ('b' * 40) / 'library_capsule.jpg', '')
+        self.put(cache / '123' / ('c' * 40) / 'library_hero.jpg', JPEG)
+        self.put(cache / '123/other/library_capsule.jpg', JPEG)
+        (cache / '123' / ('d' * 40)).symlink_to(other.parent)
+        (cache / '123/library_capsule.jpg').symlink_to(other)
+        with (cache / '123/library_600x900.jpg').open('wb') as oversized:
+            oversized.write(JPEG)
+            oversized.truncate(16 * 1024 * 1024)
+        self.assertIsNone(self.lib.scan()['games'][0]['artwork'])
+        header = self.put(cache / '123/header.jpg', JPEG)
+        self.assertEqual(self.lib.scan()['games'][0]['artwork'], str(header))
+
+    def test_steam_uses_only_the_active_bottles_cache(self):
+        root, _ = self.steam()
+        self.put(root / 'appcache/librarycache/123/library_600x900.jpg', JPEG)
+        other = self.base / 'steam-gptk-bottle/drive_c' / library.CLIENTS['steam']
+        self.put(other, '')
+        self.put(self.base / 'steam-gptk', '')
+        self.steam(root=other.parent)
+        app = library.Library(self.base)
+        self.assertIsNone(app.scan()['games'][0]['artwork'])
+        art = self.put(other.parent / 'appcache/librarycache/123/library_capsule.jpg', JPEG)
+        self.assertEqual(app.scan()['games'][0]['artwork'], str(art))
 
     def test_steam_tools_are_not_listed_as_games(self):
         self.steam(uid='228980', title='Steamworks Common Redistributables', folder='Steamworks Shared')
@@ -83,6 +150,37 @@ class LibraryTests(unittest.TestCase):
         result = self.lib.scan()
         self.assertEqual([g['title'] for g in result['games']], ['Diablo Immortal'])
         self.assertEqual(self.lib.command('battlenet:anbs')[-2:], ['battlenet', '--exec=launch ANBS'])
+
+    def test_battle_net_agent_metadata_requires_the_product_id_and_an_installed_game(self):
+        self.bnet('new_uid', 'Retail', 'new-product')
+        drive = self.base / 'bottle/drive_c'
+        icon = self.put(drive / 'Games/Retail/Assets/Title.ico', b'icon')
+        product = dict(product_id='NEW-PRODUCT', name='A new title',
+                       icon_path=r'C:\Games\Retail\assets\title.ico',
+                       box_art_uri='https://example.invalid/unavailable.webp')
+        others = [dict(product_id='new_uid', name='Wrong match'), dict(product_id='early', name='Downloading')]
+        agent = self.put(drive / 'ProgramData/Battle.net/Agent/aggregate.json',
+                         json.dumps(dict(installed=others + [product])))
+        game, = self.lib.scan()['games']
+        self.assertEqual((game['id'], game['title']), ('battlenet:new_uid', 'A new title'))
+        self.assertTrue(icon.samefile(game['artwork']))
+        self.assertEqual(self.lib.games[game['id']]['arguments'], [])
+        for value in ('{', json.dumps(dict(installed=[product, product])), json.dumps(dict(installed=others))):
+            agent.write_text(value)
+            game, = self.lib.scan()['games']
+            self.assertEqual((game['title'], game['artwork']), ('Retail', None))
+
+    def test_battle_net_does_not_follow_icons_outside_the_game_or_change_launch_codes(self):
+        self.bnet(product='version')
+        drive = self.base / 'bottle/drive_c'
+        icon = self.put(drive / 'Games/Other/foreign.ico', b'icon')
+        link = drive / 'Games/Diablo/Sub'
+        link.symlink_to(icon.parent)
+        for value in ('Other/foreign.ico', 'Diablo/../Other/foreign.ico', 'Diablo/Sub/foreign.ico'):
+            self.put(drive / 'ProgramData/Battle.net/Agent/aggregate.json',
+                     json.dumps(dict(installed=[dict(product_id='version', icon_path='C:/Games/' + value)])))
+            self.assertIsNone(self.lib.scan()['games'][0]['artwork'])
+            self.assertEqual(self.lib.command('battlenet:osi')[-1], '--exec=launch OSI')
 
     def test_a_battle_net_folder_with_neither_mark_is_not_a_game(self):
         self.bnet(uid='anbs', folder='Diablo Immortal')
@@ -165,6 +263,31 @@ class LibraryTests(unittest.TestCase):
         entry = self.lib.scan()['games'][0]
         self.assertIsNone(entry['note'])
         self.assertIsNone(entry['blocked'])
+
+    def test_galaxy_vertical_covers_for_installed_and_imported_games(self):
+        from library_services import save_account
+        self.gog()
+        drive = self.base / 'gog-bottle/drive_c'
+        icon = self.put(drive / 'Custom/GOG game/goggame-77.ico', 'icon')
+        save_account(self.base, 'gog', [dict(id='gog:78', title='Owned')], 'GOG')
+        cache = Path('GOG.com/Galaxy/webcache/123/gog')
+        name = 'a'*64 + '_glx_vertical_cover.webp'
+        webp = b'RIFF\x24\x00\x00\x00WEBP'
+        installed = self.put(drive / 'ProgramData' / cache / '77' / name, webp)
+        owned = self.put(drive / 'users/Player/AppData/Local' / cache / '78' / name, webp)
+        self.lib.scan()
+        self.assertEqual(self.lib.games['gog:77']['artwork'], str(installed))
+        self.assertEqual(self.lib.games['gog:78']['artwork'], str(owned))
+        self.assertIn('/gameId=77', self.lib.command('gog:77'))
+        installed.unlink(); installed.symlink_to(owned)
+        self.put(installed.with_name('b'*64 + '_glx_logo.webp'), webp)
+        self.put(installed.with_name('c'*64 + '_glx_vertical_cover.webp'), '')
+        self.put(installed.with_name('d'*64 + '_glx_vertical_cover.webp'), '<html>Unavailable</html>')
+        user = drive / 'ProgramData/GOG.com/Galaxy/webcache/321'
+        self.put(self.base / 'elsewhere/gog/77' / name, webp)
+        user.symlink_to(self.base / 'elsewhere')
+        self.lib.scan()
+        self.assertEqual(self.lib.games['gog:77']['artwork'], str(icon))
 
     def test_invalid_record_does_not_hide_other_platforms(self):
         root, _ = self.steam(); self.epic(); self.bnet()
