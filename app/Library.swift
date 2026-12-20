@@ -41,10 +41,12 @@ extension Launcher: Decodable {}
 struct LibrarySnapshot: Decodable {
     let accounts: [AccountSummary]?
     let games: [InstalledGame]
+    let launcherIcons: [String: String]?
     let warnings: [String]
     let xboxLocation: XboxLocation?
     enum CodingKeys: String, CodingKey {
         case accounts, games, warnings
+        case launcherIcons = "launcher_icons"
         case xboxLocation = "xbox_location"
     }
 }
@@ -88,17 +90,24 @@ extension SojuModel {
         guard !scanning else { return }
         scanning = true
         do {
-            let (p, url) = try task(["library"], logName: "library-scan")
+            let iconArgs = clients.filter { $0.key.opensAWindow }.flatMap { ["--launcher-icon", $0.key.rawValue, $0.value.path] }
+            let (p, url) = try task(["library"] + iconArgs, logName: "library-scan")
             scanner = p
             p.terminationHandler = { [weak self] process in
                 // Decode off the main thread; a library can contain many games.
                 let data = (try? Data(contentsOf: url)) ?? Data()
                 let result = try? JSONDecoder().decode(LibrarySnapshot.self, from: data)
+                let icons = result?.launcherIcons?.compactMapValues { path -> NSImage? in
+                    guard let icon = NSImage(contentsOfFile: path), icon.isValid else { return nil }
+                    icon.size = NSSize(width: 18, height: 18)
+                    return icon
+                }
                 DispatchQueue.main.async {
                     guard let self, self.scanner === process else { return }
                     self.scanning = false; self.scanner = nil
                     if process.terminationStatus == 0, let result {
                         self.games = result.games; self.scanWarnings = result.warnings
+                        self.launcherIcons = icons ?? [:]
                         self.accountSummaries = result.accounts ?? []
                         self.xboxLocation = result.xboxLocation
                         self.sendStats(["library"], logName: "stats-library")
@@ -276,6 +285,8 @@ private extension Launcher {
 
 struct LibraryView: View {
     @EnvironmentObject var model: SojuModel
+    @FocusState private var searchFocused: Bool
+    @AppStorage("libraryLauncher") private var preferredLauncher: Launcher = .steam
     @State private var page = "library"
     @State private var query = ""
     @State private var platform = "all"
@@ -342,104 +353,165 @@ struct LibraryView: View {
     }
 
     private var sidebar: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            HStack(spacing: 10) {
-                SojuLogo(size: 46)
-                Text("Soju").font(.system(size: 28, weight: .bold, design: .rounded))
-            }.padding(.bottom, 4).padding(.top, 16)
-            Text("by Didim Labs")
-                .font(.system(size: 12)).foregroundStyle(.secondary).padding(.bottom, 26)
-            nav("library", "Library", "square.grid.2x2", count: model.games.count)
-            nav("favorites", "Favorites", "star", count: model.games.filter { model.preferences.favorites.contains($0.id) }.count)
-            nav("discover", "Discover", "magnifyingglass", count: nil)
-            nav("store", "Didim Labs", "bag", count: nil)
-            Divider().padding(.vertical, 16)
-            nav("accounts", "Stores", "square.stack.3d.up", count: nil)
-            nav("tv", "TV & iPad", "tv", count: nil)
-            Spacer()
-            VStack(alignment: .leading, spacing: 9) {
-                Label("On your Mac", systemImage: "desktopcomputer").font(.system(size: 13, weight: .medium))
-                Text("Installed games appear automatically. Sign in to a store in Stores to add the games you own.")
-                    .font(.system(size: 12)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-            }.padding(13).frame(maxWidth: .infinity, alignment: .leading)
-                .background(green.opacity(0.07), in: RoundedRectangle(cornerRadius: 12))
-            UpdateCard(current: model.version, busy: model.busy, upToDate: { model.startComponentUpdateWhenIdle() })
-            SponsorCard()
-            HStack {
-                Text("v" + model.version).foregroundStyle(.secondary)
-                Spacer()
-                Button { NSWorkspace.shared.open(URL(string: "https://github.com/BCD1210/soju/releases")!) } label: {
-                    Image(systemName: "arrow.up.right.square")
-                }.buttonStyle(.plain).help("Project and app updates")
-            }.font(.system(size: 12)).padding(.top, 14)
-        }.padding(20).frame(width: 205).background(Color.primary.opacity(0.025))
+        GeometryReader { size in
+            ScrollView {
+                VStack(alignment: .leading, spacing: 4) {
+                    HStack(spacing: 9) {
+                        SojuLogo(size: 44)
+                        VStack(alignment: .leading, spacing: 0) {
+                            Text("Soju").font(.system(size: 25, weight: .bold, design: .rounded))
+                            Text("by Didim Labs").font(.system(size: 12)).foregroundStyle(.secondary)
+                        }
+                    }.padding(.horizontal, 9).padding(.bottom, 10)
+                    nav("library", "Library", "square.grid.2x2.fill", count: model.games.count)
+                    nav("favorites", "Favorites", "star", count: model.games.filter { model.preferences.favorites.contains($0.id) }.count)
+                    nav("discover", "Discover", "magnifyingglass")
+                    HStack(spacing: 0) {
+                        nav("store", "Didim Labs", "bag")
+                        Button { model.installDidimGame() } label: {
+                            Image(systemName: "plus").frame(width: 34, height: 34).contentShape(Rectangle())
+                        }.buttonStyle(.plain).disabled(model.busy).foregroundStyle(.secondary)
+                            .accessibilityLabel("Add Didim Labs game").help("Install a native Mac game from a downloaded .zip")
+                    }
+                    Divider().padding(10)
+                    nav("accounts", "Stores", "square.stack.3d.up")
+                    nav("tv", "TV & iPad", "tv")
+                    Spacer(minLength: 8)
+                    UpdateCard(current: model.version, busy: model.busy, upToDate: { model.startComponentUpdateWhenIdle() })
+                    SponsorCard()
+                    SojuGardenButton().padding(.horizontal, 10)
+                    Divider().padding(10)
+                    HStack {
+                        Button { showDiagnostics = true } label: {
+                            Label("Diagnostics", systemImage: "terminal")
+                        }.buttonStyle(.plain)
+                        Spacer()
+                        Menu {
+                            Text("Soju " + model.version)
+                            Link("Project and app updates", destination: URL(string: "https://github.com/BCD1210/soju/releases")!)
+                        } label: { Image(systemName: "ellipsis") }
+                        .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
+                        .accessibilityLabel("About Soju and updates").help("Soju " + model.version)
+                    }.font(.system(size: 13)).foregroundStyle(.secondary).padding(.horizontal, 12).frame(height: 26)
+                }.padding(.horizontal, 12).padding(.vertical, 17).frame(minHeight: size.size.height)
+            }
+        }.frame(width: 205).background(Color.primary.opacity(0.035))
     }
-    private func nav(_ id: String, _ title: String, _ symbol: String, count: Int?) -> some View {
-        Button {
-            page = id
-        } label: {
+    private func nav(_ id: String, _ title: String, _ symbol: String, count: Int? = nil) -> some View {
+        Button { page = id } label: {
             HStack(spacing: 11) {
                 Image(systemName: symbol).frame(width: 18)
-                Text(title).fixedSize(horizontal: false, vertical: true)
+                Text(title)
                 Spacer()
-                if let count { Text(String(count)).font(.system(size: 12)).opacity(0.65) }
-            }.font(.system(size: 14, weight: page == id ? .semibold : .regular))
-                .padding(.horizontal, 11).padding(.vertical, 11).contentShape(Rectangle())
+                if let count, count > 0 { Text(String(count)).font(.system(size: 12)).opacity(0.8) }
+            }.font(.system(size: 14, weight: page == id ? .semibold : .medium))
+                .padding(.horizontal, 11).frame(height: 37).contentShape(Rectangle())
                 .background(page == id ? green.opacity(0.13) : .clear, in: RoundedRectangle(cornerRadius: 9))
                 .foregroundStyle(page == id ? green : Color.primary)
-        }.buttonStyle(.plain).accessibilityLabel(title)
+        }.buttonStyle(.plain).accessibilityAddTraits(page == id ? .isSelected : [])
     }
-    private var library: some View {
-        VStack(alignment: .leading, spacing: 20) {
-            HStack(alignment: .center) {
-                VStack(alignment: .leading, spacing: 7) {
-                    Text(page == "favorites" ? "Your favorites" : "Your library")
-                        .font(.system(size: 32, weight: .bold, design: .rounded))
-                    Text("Pick a game. Play it, or install it from its store.").font(.system(size: 14)).foregroundStyle(.secondary)
+
+    private var toolbar: some View {
+        let filters = [Launcher(rawValue: platform)?.title, availability == "all" ? nil :
+                       availability == "installed" ? "Installed" : "Not installed"].compactMap { $0 }
+        return HStack(spacing: 18) {
+            HStack(spacing: 8) {
+                Image(systemName: "magnifyingglass").foregroundStyle(.secondary).accessibilityHidden(true)
+                TextField("Search games", text: $query).textFieldStyle(.plain).font(.system(size: 14))
+                    .focused($searchFocused).accessibilityLabel("Search games")
+                if !query.isEmpty {
+                    Button { query = ""; searchFocused = true } label: { Image(systemName: "xmark.circle.fill") }
+                        .buttonStyle(.plain).accessibilityLabel("Clear search")
                 }
-                Spacer()
-                Button {
-                    model.refresh(); model.refreshLibrary()
-                } label: {
-                    Label(model.scanning ? "Scanning…" : "Refresh", systemImage: "arrow.clockwise")
-                }.disabled(model.scanning || model.busy).help("Rescan local installation records")
-                Button {
-                    model.installDidimGame()
-                } label: {
-                    Label("Add Didim Labs game", systemImage: "plus")
-                }.disabled(model.busy).help("Install a native Mac game from a downloaded .zip")
-            }
-            if model.busy { BusyBanner() }
-            if page == "library" { SojuGardenCard() }
-            if page == "library", model.starAsk.shouldAsk(), let id = model.starAsk.favorite() {
-                StarCard(title: model.games.first(where: { $0.id == id })?.title)
-            }
-            HStack(spacing: 12) {
-                HStack(spacing: 8) {
-                    Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
-                    TextField("Search your games", text: $query).textFieldStyle(.plain)
-                        .accessibilityLabel("Search games")
-                    if !query.isEmpty { Button { query = "" } label: { Image(systemName: "xmark.circle.fill") }.buttonStyle(.plain) }
-                }.padding(10).background(Color.primary.opacity(0.05), in: RoundedRectangle(cornerRadius: 9))
+                Button("⌘F") { searchFocused = true }.buttonStyle(.plain).keyboardShortcut("f")
+                    .foregroundStyle(.secondary).font(.system(size: 12)).accessibilityLabel("Focus search")
+            }.padding(.horizontal, 12).frame(minWidth: 165, maxWidth: 362, minHeight: 34)
+                .background(Color.primary.opacity(0.065), in: RoundedRectangle(cornerRadius: 9))
+                .overlay(RoundedRectangle(cornerRadius: 9).stroke(searchFocused ? green : Color.primary.opacity(0.07)))
+            Menu {
+                Picker("Availability", selection: $availability) {
+                    Text("All games").tag("all")
+                    Text("Installed").tag("installed")
+                    Text("Not installed").tag("owned")
+                }.pickerStyle(.inline)
+                Divider()
                 Picker("Platform", selection: $platform) {
                     Text("All platforms").tag("all")
                     ForEach(Launcher.allCases) { Text($0.title).tag($0.rawValue) }
-                }.labelsHidden().frame(width: 150).accessibilityLabel("Filter by platform")
-                Picker("Sort", selection: $order) {
+                }.pickerStyle(.inline)
+                if !filters.isEmpty {
+                    Divider()
+                    Button("Clear filters") { platform = "all"; availability = "all" }
+                }
+            } label: {
+                Label(filters.count > 1 ? "Filters (2)" : filters.first ?? "Filters",
+                      systemImage: filters.isEmpty ? "line.3.horizontal.decrease.circle" : "line.3.horizontal.decrease.circle.fill")
+            }.menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
+                .accessibilityLabel("Filters").accessibilityValue(filters.joined(separator: ", "))
+            Menu {
+                Picker("Sort games", selection: $order) {
                     Text("Name").tag("name")
                     Text("Recently opened").tag("recent")
-                }.labelsHidden().frame(width: 145).accessibilityLabel("Sort games")
+                }.pickerStyle(.inline)
+            } label: {
+                Label(order == "name" ? "Name" : "Recent", systemImage: "arrow.up.arrow.down")
+            }.menuStyle(.borderlessButton).fixedSize().accessibilityLabel("Sort games")
+            Spacer(minLength: 0)
+            Button { model.refresh(); model.refreshLibrary() } label: {
+                if model.scanning { ProgressView().controlSize(.small) }
+                else { Image(systemName: "arrow.clockwise").font(.system(size: 16)) }
+            }.buttonStyle(.plain).frame(width: 22).foregroundStyle(.secondary)
+                .disabled(model.scanning || model.busy).accessibilityLabel("Refresh library").help("Rescan local installation records")
+            launchButton
+        }.font(.system(size: 14, weight: .medium))
+    }
+
+    @ViewBuilder private var launchButton: some View {
+        let launchers = model.launchers
+        if let primary = [preferredLauncher, .steam].first(where: launchers.contains) ?? launchers.first {
+            Divider().frame(height: 20)
+            HStack(spacing: 0) {
+                let running = model.launching.contains(primary) && primary != .steam
+                Button { model.launch(primary) } label: {
+                    Label { Text(running ? primary.title + " running" : "Open " + primary.title) } icon: { model.icon(for: primary) }
+                        .padding(.horizontal, 11).frame(height: 34).contentShape(Rectangle())
+                }.buttonStyle(.plain).disabled(!model.canOpen(primary))
+                if launchers.count > 1 {
+                    Divider().frame(height: 17)
+                    Menu {
+                        ForEach(launchers) { launcher in
+                            Button {
+                                preferredLauncher = launcher
+                                model.launch(launcher)
+                            } label: {
+                                Label { Text("Open " + launcher.title) } icon: { model.icon(for: launcher) }
+                            }.disabled(!model.canOpen(launcher))
+                        }
+                        Divider()
+                        Button("Manage stores…") { page = "accounts" }
+                    } label: { Image(systemName: "chevron.down").frame(width: 28, height: 28) }
+                    .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
+                    .accessibilityLabel("Open another launcher").help("Open another launcher and make it the default")
+                }
+            }.fixedSize().background(Color.primary.opacity(0.08), in: RoundedRectangle(cornerRadius: 9))
+                .overlay(RoundedRectangle(cornerRadius: 9).stroke(Color.primary.opacity(0.1)))
+        }
+    }
+
+    private var library: some View {
+        let games = visibleGames
+        let mixed = model.games.contains { $0.platform != model.games.first?.platform }
+        return VStack(alignment: .leading, spacing: 18) {
+            toolbar
+            if model.busy { BusyBanner() }
+            if page == "library", model.starAsk.shouldAsk(), let id = model.starAsk.favorite() {
+                StarCard(title: model.games.first(where: { $0.id == id })?.title)
             }
-            Picker("Availability", selection: $availability) {
-                Text("All games").tag("all")
-                Text("Installed").tag("installed")
-                Text("Not installed").tag("owned")
-            }.pickerStyle(.segmented).frame(width: 340).accessibilityLabel("Game availability")
             if !model.scanWarnings.isEmpty {
                 Label(model.scanWarnings.joined(separator: "\n"), systemImage: "exclamationmark.triangle")
                     .font(.system(size: 12)).foregroundStyle(.orange).textSelection(.enabled)
             }
-            if visibleGames.isEmpty {
+            if games.isEmpty {
                 Spacer()
                 VStack(spacing: 14) {
                     Image(systemName: model.scanning ? "arrow.clockwise" : page == "favorites" ? "star" : "gamecontroller")
@@ -457,88 +529,64 @@ struct LibraryView: View {
                 Spacer()
             } else {
                 ScrollView {
-                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 180, maximum: 280), spacing: 18)], spacing: 20) {
-                        ForEach(visibleGames) { game in gameCard(game) }
-                    }.padding(.vertical, 3)
+                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 162, maximum: 210), spacing: 26, alignment: .topLeading)], spacing: 16) {
+                        ForEach(games) { game in gameCard(game, mixed: mixed) }
+                    }
                 }
             }
-            HStack(spacing: 8) {
-                Circle().fill(model.failed ? Color.orange : green).frame(width: 5, height: 5)
-                Text(model.activity == "Ready." ? "\(model.games.count) games · \(model.games.filter { $0.isInstalled }.count) installed · Stored locally"
-                     : model.activity + (model.progress.map { " " + String(Int($0 * 100)) + "%" } ?? ""))
-                    .lineLimit(1)
-                Spacer()
-                Button("Diagnostics") { showDiagnostics = true }.buttonStyle(.plain)
-            }.font(.system(size: 12)).foregroundStyle(.secondary)
-        }.padding(28).frame(maxWidth: .infinity, maxHeight: .infinity)
+            if !model.busy && (model.failed || model.activity != "Ready.") {
+                Button { showDiagnostics = true } label: {
+                    Label(model.activity, systemImage: model.failed ? "exclamationmark.triangle.fill" : "info.circle")
+                        .font(.system(size: 12)).foregroundStyle(model.failed ? Color.orange : Color.secondary)
+                }.buttonStyle(.plain).help("Show diagnostics")
+            }
+        }.padding(.horizontal, 30).padding(.top, 18).padding(.bottom, 10)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
-    private func gameCard(_ game: InstalledGame) -> some View {
+    private func gameCard(_ game: InstalledGame, mixed: Bool) -> some View {
         let issue = model.launchIssue(for: game)
-        return VStack(alignment: .leading, spacing: 0) {
-            Button { selected = game } label: { GameArtwork(game: game).frame(height: 205).clipped() }
-                .buttonStyle(.plain).accessibilityLabel("Details for " + game.title)
-            VStack(alignment: .leading, spacing: 11) {
-                HStack(spacing: 5) {
-                    Circle().fill(game.platform.accent).frame(width: 5, height: 5)
-                    Text(game.platform.title.uppercased()).font(.system(size: 10, weight: .bold)).tracking(0.7).foregroundStyle(.secondary)
-                    if game.id == "battlenet:osi" && game.isInstalled {
-                        Button { vrGame = game } label: {
-                            Text("VR").font(.system(size: 9, weight: .heavy)).padding(.horizontal, 5).padding(.vertical, 1.5)
-                                .background(Color.purple.opacity(0.18), in: Capsule()).foregroundStyle(.purple)
-                        }.buttonStyle(.plain).help("Play in VR or in first person on this Mac")
-                            .accessibilityLabel("VR and first person for " + game.title)
+        let favorite = model.preferences.favorites.contains(game.id)
+        let subtitle = status(game, issue: issue)
+        return VStack(alignment: .leading, spacing: 7) {
+            Button { selected = game } label: {
+                // Size the slot like a library capsule. Artwork still fills it edge to edge.
+                Color.clear.aspectRatio(2 / 3, contentMode: .fit).overlay { GameArtwork(game: game) }.clipped()
+            }.buttonStyle(.plain).accessibilityLabel("Details for " + game.title)
+                .help([game.title, game.platform.title, issue ?? game.blocked ?? game.note ?? game.playersText].compactMap { $0 }.joined(separator: "\n"))
+            HStack(spacing: 5) {
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(game.title).font(.system(size: 14, weight: .semibold)).lineLimit(2)
+                        .allowsTightening(true).minimumScaleFactor(0.88).help(game.title)
+                    if let caption = subtitle ?? (mixed ? game.platform.title : nil) {
+                        Text(caption).font(.system(size: 12)).lineLimit(1).minimumScaleFactor(0.9)
+                            .foregroundStyle(issue != nil || game.blocked != nil ? Color.orange : Color.secondary)
+                            .help(model.downloads[game.id] ?? issue ?? game.blocked ?? game.note ?? caption)
                     }
-                    Spacer()
-                    Button { model.favorite(game) } label: {
-                        Image(systemName: model.preferences.favorites.contains(game.id) ? "star.fill" : "star")
-                            .foregroundStyle(model.preferences.favorites.contains(game.id) ? Color.yellow : Color.secondary)
-                    }.buttonStyle(.plain).accessibilityLabel((model.preferences.favorites.contains(game.id) ? "Unfavorite " : "Favorite ") + game.title)
+                }.frame(maxWidth: .infinity, alignment: .leading)
+                if game.id == "battlenet:osi" && game.isInstalled {
+                    Button { vrGame = game } label: { Image(systemName: "eyeglasses") }
+                        .buttonStyle(.plain).help("Play in VR or in first person on this Mac")
+                        .accessibilityLabel("VR and first person for " + game.title)
                 }
-                Text(game.title).font(.system(size: 15, weight: .semibold)).lineLimit(2)
-                    .frame(height: 36, alignment: .topLeading).frame(maxWidth: .infinity, alignment: .leading)
-                if let fraction = downloadFraction(game) {
-                    ProgressView(value: fraction).controlSize(.small)
-                        .accessibilityLabel("Download progress for " + game.title)
-                        .accessibilityValue(model.downloads[game.id] ?? "")
-                }
-                HStack {
-                    Text(status(game, issue: issue)).font(.system(size: 11)).lineLimit(1)
-                        .foregroundStyle(issue == nil || game.isPartialDownload ? Color.secondary : Color.orange)
-                        .help(issue == nil ? game.note ?? "" : "")
-                    Spacer()
-                    if model.downloads[game.id] != nil {
-                        Button { model.stopDownload(game) } label: { Label("Pause", systemImage: "pause.fill") }
-                            .controlSize(.small).help("Pause the download. Download again later to continue.")
-                            .accessibilityLabel("Pause downloading " + game.title)
-                    } else if game.platform == .xbox && model.launchingGames.contains(game.id) {
-                        Button { model.stopGame(game) } label: { Label(model.stoppingGames.contains(game.id) ? "Stopping…" : "Stop", systemImage: "stop.fill") }
-                            .controlSize(.small).disabled(model.stoppingGames.contains(game.id))
-                            .help("Close the game. Soju copies its saves back first.")
-                            .accessibilityLabel("Stop " + game.title)
-                    } else if game.downloadBlocked {
-                        Button { selected = game } label: { Label("Details", systemImage: "info.circle") }
-                            .controlSize(.small).accessibilityLabel("Why " + game.title + " cannot be downloaded")
-                    } else {
-                        Button {
-                            if !game.isInstalled { model.installOwnedGame(game) }
-                            else if issue == nil { model.play(game) } else { selected = game }
-                        } label: {
-                            Label(!game.isInstalled ? (model.launchingGames.contains(game.id) ? "Opening…" : game.isPartialDownload ? "Resume" : game.platform.ownedActionTitle) : model.launchingGames.contains(game.id) ? (game.platform.runsInSoju ? "Running" : "Starting…") : issue == nil ? "Play" : "Details", systemImage: !game.isInstalled ? "arrow.down.circle" : issue == nil ? "play.fill" : "exclamationmark.circle")
-                        }.buttonStyle(.borderedProminent).tint(green).controlSize(.small)
-                            .disabled(model.busy || model.launchingGames.contains(game.id))
-                            .accessibilityLabel((!game.isInstalled ? (game.isPartialDownload ? "Resume downloading " : game.platform.ownedActionTitle + " ") : issue == nil ? "Play " : "Check ") + game.title)
-                    }
-                }
-            }.padding(14)
-        }.background(Color(nsColor: .controlBackgroundColor), in: RoundedRectangle(cornerRadius: 14))
-            .clipShape(RoundedRectangle(cornerRadius: 14))
-            .overlay(RoundedRectangle(cornerRadius: 14).stroke(Color.primary.opacity(0.07), lineWidth: 1))
+                Button { model.favorite(game) } label: {
+                    Image(systemName: favorite ? "star.fill" : "star").font(.system(size: 16))
+                        .foregroundStyle(favorite ? Color.yellow : Color.secondary)
+                        .frame(width: 27, height: 27).contentShape(Rectangle())
+                }.buttonStyle(.plain).accessibilityLabel((favorite ? "Unfavorite " : "Favorite ") + game.title)
+                gameAction(game, issue: issue)
+            }
+            if let fraction = downloadFraction(game) {
+                ProgressView(value: fraction).controlSize(.small).tint(green)
+                    .accessibilityLabel("Download progress for " + game.title)
+                    .accessibilityValue(model.downloads[game.id] ?? "")
+            }
+        }
             .contextMenu {
                 Button("Show details") { selected = game }
                 Button("Show in Finder") { NSWorkspace.shared.selectFile(nil, inFileViewerRootedAtPath: game.installPath) }.disabled(!game.isInstalled || game.isOnUnpluggedDrive)
                 if game.platform.opensAWindow {
-                    Button("Open " + game.platform.title) { model.launch(game.platform) }.disabled(model.busy)
+                    Button("Open " + game.platform.title) { model.launch(game.platform) }.disabled(!model.canOpen(game.platform))
                 }
                 Button("Diagnose") { diagnose(game) }.disabled(model.busy)
                 Button("Report How It Ran…") { model.report(game) }
@@ -549,25 +597,61 @@ struct LibraryView: View {
             }
     }
 
+    @ViewBuilder private func gameAction(_ game: InstalledGame, issue: String?) -> some View {
+        let starting = model.launchingGames.contains(game.id)
+        if model.downloads[game.id] != nil {
+            action("Pause download", game, "pause.fill") { model.stopDownload(game) }
+        } else if starting && game.platform == .xbox {
+            action("Stop", game, "stop.fill") { model.stopGame(game) }
+                .disabled(model.stoppingGames.contains(game.id)).help("Close the game. Soju copies its saves back first.")
+        } else if starting {
+            if game.platform.runsInSoju {
+                Image(systemName: "play.circle.fill").font(.system(size: 26)).foregroundStyle(.secondary)
+                    .accessibilityLabel("Running " + game.title)
+            } else {
+                ProgressView().controlSize(.small).frame(width: 27, height: 27).accessibilityLabel("Starting " + game.title)
+            }
+        } else if game.downloadBlocked || issue != nil {
+            action("Details for", game, "info") { selected = game }
+        } else {
+            action(primaryTitle(game), game, game.isInstalled ? "play.fill" : "arrow.down") {
+                if game.isInstalled { model.play(game) } else { model.installOwnedGame(game) }
+            }.disabled(model.busy)
+        }
+    }
+
+    private func action(_ name: String, _ game: InstalledGame, _ icon: String, perform: @escaping () -> Void) -> some View {
+        Button(action: perform) {
+            Image(systemName: icon).font(.system(size: 12, weight: .bold))
+                .frame(width: 27, height: 27).foregroundStyle(scheme == .dark ? Color.black : Color.white)
+                .background(green, in: Circle()).contentShape(Circle())
+        }.buttonStyle(.plain).help(name + " " + game.title).accessibilityLabel(name + " " + game.title)
+    }
+
     /// "42% · 3.1 GB / 7.4 GB · 48 MB/s" -> 0.42; nil while preparing or when not downloading.
     private func downloadFraction(_ game: InstalledGame) -> Double? {
         guard let progress = model.downloads[game.id], let head = progress.split(separator: "%").first,
               head.count < progress.count, let value = Double(head) else { return nil }
         return min(max(value / 100, 0), 1)
     }
-    private func status(_ game: InstalledGame, issue: String?) -> String {
-        // The bar shows the percentage; the caption keeps the size and speed.
+    private func status(_ game: InstalledGame, issue: String?) -> String? {
+        // Keep detailed byte counts in the tooltip and the progress bar's accessible value.
         if let progress = model.downloads[game.id] {
             let parts = progress.components(separatedBy: " · ")
-            return parts.count > 1 ? parts.dropFirst().joined(separator: " · ") : progress
+            return parts.count > 2 ? parts[0] + " · " + parts[2] : parts[0]
         }
-        if game.isOnUnpluggedDrive { return "Drive not connected" }
+        if game.isOnUnpluggedDrive { return "Drive offline" }
         if game.platform == .xbox {
             if game.isPartialDownload { return "Paused" }
             if game.downloadBlocked { return "Not supported" }
         }
-        let text = !game.isInstalled ? "Not installed" : issue != nil ? "Needs attention" : game.blocked != nil ? "Installed · blocked by anti-cheat" : game.note != nil ? "Installed · anti-cheat" : "Installed"
-        return issue == nil ? game.playersText.map { text + " · " + $0 } ?? text : text
+        if model.stoppingGames.contains(game.id) { return "Stopping…" }
+        if model.launchingGames.contains(game.id) { return game.platform.runsInSoju ? "Running" : "Starting…" }
+        if !game.isInstalled { return primaryTitle(game) }
+        if issue != nil { return "Needs attention" }
+        if game.blocked != nil { return "Anti-cheat block" }
+        if game.note != nil { return "Anti-cheat" }
+        return nil
     }
 
     private func installedLabel(_ game: InstalledGame) -> String {
@@ -585,7 +669,7 @@ struct LibraryView: View {
     private func detail(_ game: InstalledGame) -> some View {
         VStack(alignment: .leading, spacing: 20) {
             HStack(alignment: .top, spacing: 22) {
-                GameArtwork(game: game).frame(width: 165, height: 225).clipped().clipShape(RoundedRectangle(cornerRadius: 12))
+                GameArtwork(game: game).frame(width: 150, height: 225).clipped().clipShape(RoundedRectangle(cornerRadius: 12))
                 VStack(alignment: .leading, spacing: 13) {
                     Text(game.platform.title).font(.system(size: 12, weight: .semibold)).foregroundStyle(game.platform.accent)
                     Text(game.title).font(.system(size: 26, weight: .bold, design: .rounded))
@@ -619,7 +703,7 @@ struct LibraryView: View {
                 Button("Show files") { NSWorkspace.shared.selectFile(nil, inFileViewerRootedAtPath: game.installPath) }.disabled(!game.isInstalled || game.isOnUnpluggedDrive)
                 Button("Diagnose") { diagnose(game) }.disabled(model.busy)
                 if game.platform.opensAWindow {
-                    Button("Open " + game.platform.title) { model.launch(game.platform) }.disabled(model.busy)
+                    Button("Open " + game.platform.title) { model.launch(game.platform) }.disabled(!model.canOpen(game.platform))
                 }
                 if game.isInstalled { Button("Report How It Ran…") { model.report(game) } }
                 Spacer()
@@ -694,7 +778,8 @@ struct GameArtwork: View {
         ZStack {
             LinearGradient(colors: [game.platform.accent.opacity(0.55), Color(red: 0.06, green: 0.09, blue: 0.13)], startPoint: .topLeading, endPoint: .bottomTrailing)
             if let artwork {
-                if game.artwork?.lowercased().hasSuffix(".ico") == true {
+                if game.artwork?.lowercased().hasSuffix(".ico") == true ||
+                    (game.platform == .xbox && artwork.size.width == artwork.size.height) {
                     Image(nsImage: artwork).resizable().scaledToFit().padding(38).shadow(color: .black.opacity(0.35), radius: 16, y: 8)
                 } else {
                     GeometryReader { proxy in
@@ -704,8 +789,9 @@ struct GameArtwork: View {
             } else {
                 VStack(spacing: 18) {
                     Image(systemName: game.platform.symbol).font(.system(size: 40, weight: .light)).opacity(0.75)
-                    Text(game.title).font(.system(size: 22, weight: .bold, design: .rounded)).multilineTextAlignment(.center).lineLimit(3)
-                }.foregroundStyle(.white).padding(22)
+                    Text(game.title).font(.system(size: 21, weight: .bold, design: .rounded)).multilineTextAlignment(.center)
+                        .lineLimit(3).allowsTightening(true).minimumScaleFactor(0.68)
+                }.foregroundStyle(.white).padding(16)
             }
         }.accessibilityHidden(true)
         .task(id: game.artwork) {

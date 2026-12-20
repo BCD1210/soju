@@ -533,11 +533,23 @@ def main():
     parser.add_argument('game_id', nargs='?')
     parser.add_argument('--base', default=os.environ.get('SOJU_BASE', str(Path.home() / '.battlenet-macos')))
     parser.add_argument('--dry-run', action='store_true', help='Print launch argv without starting anything')
+    parser.add_argument('--launcher-icon', nargs=2, action='append', metavar=('STORE', 'EXE'),
+                        help='Include an installed launcher icon in the desktop library')
     args = parser.parse_args()
     lib = Library(args.base)
     try:
         if args.action == 'list':
-            print(json.dumps(lib.scan(), ensure_ascii=False)); return
+            result = lib.scan()
+            if args.launcher_icon:
+                result['launcher_icons'] = {}
+                for store, path in args.launcher_icon:
+                    client = Path(path)
+                    try:
+                        if client.is_symlink() or not client.is_file(): continue
+                    except OSError: continue
+                    icon = executable_icon(client, lib.base / 'library-artwork')
+                    if icon: result['launcher_icons'][store] = icon
+            print(json.dumps(result, ensure_ascii=False)); return
         if not args.game_id: parser.error('choose a game ID from the list')
         if args.action == 'diagnose':
             game = lib.lookup(args.game_id)

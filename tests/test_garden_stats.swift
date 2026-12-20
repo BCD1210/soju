@@ -23,6 +23,15 @@ import Foundation
         let days = g.weeks.joined().compactMap { $0 }
         assert(days.last.map { cal.isDate($0.date, inSameDayAs: today) } == true)    // today is the last square
         assert(g.weeks.last!.compactMap { $0 }.count == 6)                           // Friday: Sun..Fri drawn
+        assert(g.recentDays.map(\.minutes) == [0, 0, 0, 25, 95, 170, 0])
+        // The seven glasses always end today, including when today starts a new week or year.
+        let newYear = cal.date(from: DateComponents(year: 2027, month: 1, day: 1))!
+        for first in 1...7 {
+            var calendar = cal
+            calendar.firstWeekday = first
+            let recent = Garden(sessions: [], today: newYear, calendar: calendar).recentDays
+            assert(recent.map(\.date) == (-6...0).map { calendar.date(byAdding: .day, value: $0, to: newYear)! })
+        }
         let nov19 = days.last { cal.component(.day, from: $0.date) == 19 }!
         assert(nov19.minutes == 170 && nov19.shots == 6 && nov19.level == 4 && nov19.titles == ["B", "A"])
         assert(GardenDay(date: today, minutes: 25, titles: []).level == 1)

@@ -86,13 +86,25 @@ enum Launcher: String, CaseIterable, Identifiable {
         case .steam: return "steam-bottle/drive_c/Program Files (x86)/Steam/steam.exe"
         case .epic: return "epic-bottle/drive_c/Program Files/Epic Games/Launcher/Portal/Binaries/Win64/EpicGamesLauncher.exe"
         case .gog: return "gog-bottle/drive_c/Program Files/GOG Galaxy/GalaxyClient.exe"
-        // The client sits behind a junction only Wine resolves; the folder is the install.
         case .ea: return "ea-bottle/drive_c/Program Files/Electronic Arts/EA Desktop"
         case .rockstar: return "rockstar-bottle/drive_c/Program Files/Rockstar Games/Launcher/Launcher.exe"
         case .ubisoft: return "ubisoft-bottle/drive_c/Program Files (x86)/Ubisoft/Ubisoft Game Launcher/UbisoftConnect.exe"
         case .xbox: return "xbox-bottle/drive_c/ProgramData/Soju/xbox.json"
         case .didim: return "didim-games"
         }
+    }
+
+    func installedClient(in base: URL) -> URL? {
+        let file = base.appendingPathComponent(executable)
+        func isFile(_ url: URL) -> Bool {
+            (try? url.resourceValues(forKeys: [.isRegularFileKey]))?.isRegularFile == true
+        }
+        if self != .ea { return isFile(file) ? file : nil }
+        // Wine alone resolves the EA junction. Match the versioned client in play.sh.
+        let versions = (try? FileManager.default.contentsOfDirectory(at: file, includingPropertiesForKeys: nil)) ?? []
+        return versions.sorted { $0.lastPathComponent.localizedStandardCompare($1.lastPathComponent) == .orderedDescending }
+            .map { $0.appendingPathComponent("EA Desktop/EADesktop.exe") }
+            .first(where: isFile)
     }
 }
 
@@ -125,7 +137,10 @@ struct SojuLogo: View {
     @Published var starAsk = StarAsk.load()
     var gameLaunches: [String: Process] = [:]
     var scanner: Process?
-    @Published var installed: Set<Launcher> = []
+    @Published private(set) var clients: [Launcher: URL] = [:]
+    @Published var launcherIcons: [String: NSImage] = [:]
+    var installed: Dictionary<Launcher, URL>.Keys { clients.keys }
+    var launchers: [Launcher] { Launcher.installable.filter { $0.opensAWindow && installed.contains($0) } }
     @Published var busy = false
     @Published var activity = "Ready."
     @Published var log = "Choose a launcher to get started. Existing installations are detected automatically."
@@ -261,11 +276,12 @@ struct SojuLogo: View {
     }
 
     func refresh() {
-        installed = Set(Launcher.installable.filter {
-            FileManager.default.fileExists(atPath: base.appendingPathComponent($0.executable).path)
-        })
         steamGPTK = FileManager.default.fileExists(atPath: base.appendingPathComponent("steam-gptk").path)
             && FileManager.default.fileExists(atPath: steamGPTKClient.path)
+        clients = Dictionary(uniqueKeysWithValues: Launcher.installable.compactMap { launcher in
+            let file = launcher == .steam && steamGPTK ? steamGPTKClient : launcher.installedClient(in: base)
+            return file.map { (launcher, $0) }
+        })
     }
     /// soju steam-gptk: Steam and its games on Apple GPTK (scripts/steam-gptk.sh).
     @Published var steamGPTK = false
@@ -420,6 +436,22 @@ struct SojuLogo: View {
             NSApp.yieldActivation(to: helpers[0])
             helpers[0].activate(from: .current, options: [.activateAllWindows])
         }
+    }
+
+    func logo(for launcher: Launcher) -> Image? {
+        // macOS supplies the Xbox logo even when there is no client executable.
+        if launcher == .xbox { return Image(systemName: launcher.symbol) }
+        guard installed.contains(launcher), let image = launcherIcons[launcher.rawValue] else { return nil }
+        return Image(nsImage: image)
+    }
+
+    func icon(for launcher: Launcher) -> Image {
+        logo(for: launcher) ?? Image(systemName: launcher.symbol)
+    }
+
+    // A second Open brings the existing Steam window forward.
+    func canOpen(_ launcher: Launcher) -> Bool {
+        !busy && installed.contains(launcher) && (launcher == .steam || !launching.contains(launcher))
     }
 
     func launch(_ launcher: Launcher) {
