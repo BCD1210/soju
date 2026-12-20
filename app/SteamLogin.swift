@@ -131,7 +131,7 @@ enum SteamWebSession {
             case "unavailable":
                 self.importFailed(value["why"] as? String)
             case "sign-in":
-                self.message = "Finish signing in on Steam’s page. Your games will import automatically; installing Windows Steam is not required."
+                self.message = "Sign in here to import your games. This sign-in is separate from the Steam app."
             default: break
             }
         }
@@ -156,7 +156,7 @@ struct SteamLoginView: View {
         VStack(spacing: 0) {
             HStack {
                 VStack(alignment: .leading, spacing: 5) {
-                    Text("Sign in to Steam").font(.system(size: 14, weight: .bold))
+                    Text("Import your Steam library").font(.system(size: 14, weight: .bold))
                     Label("https://" + controller.host, systemImage: "lock.fill").font(.system(size: 11)).foregroundStyle(.secondary)
                 }
                 Spacer()

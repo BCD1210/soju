@@ -38,5 +38,9 @@ jobs:
           /tmp/soju-garden-tests
           swiftc app/GoatCatalog.swift tests/test_goat_catalog.swift -o /tmp/soju-goat-tests
           /tmp/soju-goat-tests
+      - name: Steam window recovery
+        run: |
+          swiftc tools/SteamWindow.swift tests/test_steam_window.swift -o /tmp/soju-steam-window-tests
+          /tmp/soju-steam-window-tests
       - name: Build and verify the native app
         run: bash scripts/build-app.sh

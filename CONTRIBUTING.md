@@ -48,6 +48,7 @@ swiftc app/StarAsk.swift tests/test_star_ask.swift -o /tmp/t3 && /tmp/t3
 swiftc app/DownloadMeter.swift tests/test_download_meter.swift -o /tmp/t4 && /tmp/t4
 swiftc app/GardenStats.swift tests/test_garden_stats.swift -o /tmp/t5 && /tmp/t5
 swiftc app/GoatCatalog.swift tests/test_goat_catalog.swift -o /tmp/t6 && /tmp/t6
+swiftc tools/SteamWindow.swift tests/test_steam_window.swift -o /tmp/t7 && /tmp/t7
 bash scripts/build-app.sh
 ```
 
