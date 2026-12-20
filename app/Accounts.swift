@@ -473,10 +473,9 @@ struct AccountsView: View {
         let connected = summary(launcher) != nil
         let importable = Self.imported.contains(launcher)
         let running = model.launching.contains(launcher)
-        // A second Open brings the existing Steam window forward.
-        let openDisabled = model.busy || (running && launcher != .steam)
+        let openDisabled = !model.canOpen(launcher)
         let gogBlocked = users.count > 1 && userID.isEmpty
-        return row(symbol: launcher.symbol, title: launcher.title, badge: launcher == .xbox ? "Experimental" : nil,
+        return row(symbol: launcher.symbol, logo: model.logo(for: launcher), title: launcher.title, badge: launcher == .xbox ? "Experimental" : nil,
                    ok: installed, status: status(launcher), note: note(launcher), help: launcher.detail) {
             if working(launcher) { ProgressView().controlSize(.small) }
             if launcher == .xbox, model.signInTask != nil { Button("Cancel") { model.cancelSignIn() } }
@@ -672,11 +671,17 @@ struct AccountsView: View {
             .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize().help("More")
     }
     /// One store: icon, name, a status line with a dot, and its buttons on the right.
-    private func row<Buttons: View>(symbol: String, title: String, badge: String? = nil, ok: Bool, status: String, note: String, help: String = "",
+    private func row<Buttons: View>(symbol: String, logo: Image? = nil, title: String, badge: String? = nil, ok: Bool, status: String, note: String, help: String = "",
                                     @ViewBuilder buttons: () -> Buttons) -> some View {
         HStack(spacing: 14) {
-            Image(systemName: symbol).font(.system(size: 17)).frame(width: 36, height: 36)
-                .background(Color.primary.opacity(0.08), in: RoundedRectangle(cornerRadius: 9))
+            ZStack {
+                if let logo {
+                    logo.resizable().scaledToFit().padding(3)
+                } else {
+                    RoundedRectangle(cornerRadius: 9).fill(Color.primary.opacity(0.08))
+                    Image(systemName: symbol).font(.system(size: 17))
+                }
+            }.frame(width: 36, height: 36)
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 8) {
                     Text(title).font(.system(size: 16, weight: .semibold)).help(help)

@@ -34,6 +34,9 @@ struct Garden {
     var allShots = 0
     var any: Bool { totalMinutes > 0 }
 
+    /// Seven days ending today, even when the last week is only partly filled.
+    var recentDays: ArraySlice<GardenDay> { weeks.suffix(2).joined().compactMap { $0 }.suffix(7) }
+
     /// Badges for fun: play time counted in shots and bottles (a bottle pours 7 shots, a crate holds
     /// 20 bottles), plus streaks and a late-night game.
     struct Badge: Equatable {

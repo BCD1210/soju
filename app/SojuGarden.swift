@@ -1,95 +1,44 @@
 import AppKit
 import SwiftUI
 
-/// The Soju Garden at the top of the library: a year of play as rows of shot glasses (30 minutes
+private let ko = Locale.preferredLanguages.first?.hasPrefix("ko") == true
+
+private let gardenLocale = Locale(identifier: ko ? "ko_KR" : "en_US")
+
+private func streakTitle(_ days: Int) -> String {
+    if days == 0 { return ko ? "소주잔디" : "Soju Garden" }
+    return ko ? "\(days)일 연속" : "\(days)-day streak"
+}
+
+/// The Soju Garden: a year of play as rows of shot glasses (30 minutes
 /// of play pours one shot), like a contribution graph, with the app's bottle cheering you on.
 /// Reads play-log.jsonl, which only this Mac keeps (scripts/play-stats.py). Korean when the Mac's
 /// first language is Korean, English otherwise.
-struct SojuGardenCard: View {
+struct SojuGardenButton: View {
     @EnvironmentObject var model: SojuModel
+    let green: Color
     @State private var garden = Garden(sessions: [])
-    /// What the day under the pointer says (the year is one drawing, so the tip follows the pointer).
-    @State private var hoverTip = ""
-    /// Folded to one line by default, so the games below it are what the library shows; the year opens on a press and stays as left.
-    @AppStorage("gardenOpen") private var open = false
+    @State private var open = false
     private let refresh = Timer.publish(every: 120, on: .main, in: .common).autoconnect()
-    private let ko = Locale.preferredLanguages.first?.hasPrefix("ko") == true
-
-    @Environment(\.colorScheme) private var scheme
-    // The app's accent (Library.swift, Soju.swift).
-    private var green: Color { scheme == .dark ? Color(red: 0.42, green: 0.83, blue: 0.67) : Color(red: 0.12, green: 0.34, blue: 0.28) }
-    private let cell: CGFloat = 14, gap: CGFloat = 3
-
-    private var fold: some View {
-        Image(systemName: "chevron.down").font(.system(size: 11, weight: .semibold)).foregroundStyle(.secondary)
-            .rotationEffect(.degrees(open ? 180 : 0)).frame(width: 24, height: 24).background(Color.primary.opacity(0.06), in: Circle())
-    }
-
-    /// The garden in one line: the bottle, what it says, the numbers that matter and the rank.
-    private var strip: some View {
-        HStack(spacing: 14) {
-            Image(nsImage: NSApp.applicationIconImage).resizable().frame(width: 30, height: 30).accessibilityHidden(true)
-            Text(bubble).font(.system(size: 13, weight: .medium)).lineLimit(1)
-            Spacer(minLength: 8)
-            stat(garden.shotsThisYear, ko ? "잔 올해" : garden.shotsThisYear == 1 ? "shot this year" : "shots this year")
-            stat(garden.streak, ko ? "일 연속" : "-day streak", tight: !ko)
-            rankPill
-            fold
-        }
-    }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            if open { year } else { strip }
-        }
-        .padding(.horizontal, 16).padding(.vertical, open ? 16 : 9)
-        .background(green.opacity(0.07), in: RoundedRectangle(cornerRadius: 14))
-        .overlay(RoundedRectangle(cornerRadius: 14).stroke(Color.primary.opacity(0.07), lineWidth: 1))
-        .contentShape(RoundedRectangle(cornerRadius: 14))
-        .onTapGesture { withAnimation(.snappy(duration: 0.25)) { open.toggle() } }
-        .help(open ? (ko ? "접기" : "Fold the garden") : (ko ? "한 해 잔디 보기" : "Show the year"))
-        .accessibilityAddTraits(.isButton)
-        .onAppear(perform: reload)
-        .onChange(of: model.launchingGames) { _ in reload() }
+        Button { open.toggle() } label: {
+            HStack(spacing: 8) {
+                Image(systemName: "flame.fill").font(.system(size: 17)).foregroundStyle(.orange).accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(streakTitle(garden.streak)).font(.system(size: 13, weight: .semibold))
+                    Text(ko ? "올해 \(garden.shotsThisYear)잔" :
+                         "\(garden.shotsThisYear) \(garden.shotsThisYear == 1 ? "shot" : "shots") this year")
+                        .font(.system(size: 11.5)).foregroundStyle(.secondary)
+                }.lineLimit(1).minimumScaleFactor(0.88).layoutPriority(1)
+                Spacer(minLength: 0)
+                Image(systemName: "chevron.right").font(.system(size: 10)).foregroundStyle(.secondary).accessibilityHidden(true)
+            }.frame(height: 44).contentShape(Rectangle())
+        }.buttonStyle(.plain)
+        .help(ko ? "소주잔디 보기" : "Show Soju Garden")
+        .popover(isPresented: $open, arrowEdge: .trailing) { SojuGardenCard(garden: garden, green: green) }
+        .onChange(of: model.launchingGames, initial: true) { reload() }
         .onReceive(refresh) { _ in reload() }
-    }
-
-    @ViewBuilder private var year: some View {
-            HStack(alignment: .top, spacing: 0) {
-                Image(nsImage: NSApp.applicationIconImage).resizable().frame(width: 52, height: 52).accessibilityHidden(true)
-                Bubble(text: bubble).padding(.leading, 16).padding(.top, 9)
-                Spacer(minLength: 12)
-                VStack(alignment: .trailing, spacing: 4) {
-                    Text(ko ? "소주잔디" : "Soju Garden").font(.system(size: 16, weight: .semibold))
-                    Text(ko ? "게임 30분 = 소주 한 잔" : "30 minutes of play = 1 shot").font(.system(size: 12)).foregroundStyle(.secondary)
-                    rankPill
-                }
-                fold.padding(.leading, 12)
-            }
-            HStack(alignment: .firstTextBaseline, spacing: 22) {
-                stat(garden.shotsThisYear, ko ? "잔 올해" : garden.shotsThisYear == 1 ? "shot this year" : "shots this year")
-                stat(garden.streak, ko ? "일 연속" : "-day streak", tight: !ko)
-                stat(garden.bestStreak, ko ? "일 최장 연속" : garden.bestStreak == 1 ? "day best streak" : "days best streak")
-                stat(garden.shotsToday, ko ? "잔 오늘" : garden.shotsToday == 1 ? "shot today" : "shots today")
-                if let top = garden.topGame {
-                    HStack(spacing: 4) {
-                        Text((ko ? "제일 많이 마신 게임" : "Most poured") + " ·").foregroundStyle(.secondary)
-                        Text(top).fontWeight(.semibold).foregroundStyle(green).lineLimit(1)
-                    }.font(.system(size: 13))
-                }
-            }
-            // Left-aligned when the year fits; on a narrow window it scrolls, showing the latest weeks.
-            ViewThatFits(in: .horizontal) {
-                grid
-                ScrollView(.horizontal, showsIndicators: false) { grid }.defaultScrollAnchor(.trailing)
-            }
-            HStack(alignment: .center, spacing: 8) {
-                ForEach(shownBadges, id: \.0.id) { badge, left in chip(badge, left: left) }
-                Spacer(minLength: 8)
-                Text(ko ? "안 마심" : "None").font(.system(size: 11)).foregroundStyle(.secondary)
-                ForEach(0..<5) { ShotGlass(level: $0, accent: green).frame(width: cell, height: cell) }
-                Text(ko ? "원샷" : "Bottoms up").font(.system(size: 11)).foregroundStyle(.secondary)
-            }
     }
 
     private func reload() {
@@ -97,14 +46,128 @@ struct SojuGardenCard: View {
         let text = (try? String(contentsOf: url, encoding: .utf8)) ?? ""
         garden = Garden(sessions: Garden.parse(text))
     }
+}
 
-    private var bubble: String {
+private struct SojuGardenCard: View {
+    let garden: Garden
+    let green: Color
+    @State private var showYear = false
+    @State private var previewDay: GardenDay?
+    @State private var hoverTip = ""
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 13) {
+            if showYear {
+                HStack(alignment: .top, spacing: 10) {
+                    Button { showYear = false } label: {
+                        Label(ko ? "최근 7일" : "Last 7 days", systemImage: "chevron.left").labelStyle(.iconOnly)
+                            .frame(width: 22, height: 22).contentShape(Rectangle())
+                    }.buttonStyle(.plain)
+                    Text(ko ? "소주잔디" : "Soju Garden").font(.system(size: 17, weight: .semibold))
+                }
+                year
+            } else {
+                HStack(alignment: .top, spacing: 10) {
+                    SojuLogo(size: 46)
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(streakTitle(garden.streak)).font(.system(size: 19, weight: .bold, design: .rounded))
+                        HStack(spacing: 6) {
+                            if let day = previewDay {
+                                Text(day.titles.joined(separator: ", "))
+                                Text(duration(day.minutes)).fontWeight(.medium).foregroundStyle(green).fixedSize()
+                            } else { Text(message) }
+                        }.font(.system(size: 12.5)).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.88)
+                    }
+                }
+                week
+                rank
+                HStack {
+                    let best = garden.bestStreak
+                    let record = ko ? "최장 \(best)일 연속" : "Best streak of \(best) \(best == 1 ? "day" : "days")"
+                    Text(best == 0 ? shotRule : record)
+                    Spacer()
+                    Button { showYear = true } label: {
+                        HStack(spacing: 4) {
+                            Text(ko ? "한 해 보기" : "View year")
+                            Image(systemName: "chevron.right").font(.system(size: 10, weight: .semibold)).accessibilityHidden(true)
+                        }.foregroundStyle(green).fontWeight(.medium)
+                    }.buttonStyle(.plain)
+                }.font(.system(size: 12)).foregroundStyle(.secondary)
+            }
+        }.frame(width: 340).padding(12)
+        .presentationBackground {
+            Color(nsColor: .windowBackgroundColor).opacity(0.92)
+            green.opacity(0.06)
+        }
+    }
+
+    private var week: some View {
+        let days = garden.recentDays
+        return HStack(spacing: 0) {
+            ForEach(days, id: \.date) { day in
+                let today = day.date == days.last?.date
+                let label = today ? (ko ? "오늘" : "Today") :
+                    day.date.formatted(.dateTime.weekday(.abbreviated).locale(gardenLocale))
+                let detail = tip(day)
+                VStack(spacing: 5) {
+                    ShotGlass(level: day.level, accent: green).frame(width: 34, height: 34)
+                    Text(label).font(.system(size: 11, weight: today ? .semibold : .regular))
+                        .foregroundStyle(today ? green : .secondary)
+                }
+                .frame(maxWidth: .infinity).contentShape(Rectangle())
+                .onHover { over in previewDay = over && day.minutes > 0 ? day : nil }
+                .help(detail).accessibilityElement(children: .ignore).accessibilityLabel(detail)
+            }
+        }
+    }
+
+    private var year: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack {
+                stat(garden.shotsThisYear, ko ? "올해 마신 잔" : "Shots this year")
+                Spacer()
+                stat(garden.streak, ko ? "현재 연속" : "Streak", days: true)
+                Spacer()
+                stat(garden.bestStreak, ko ? "최장 연속" : "Best streak", days: true)
+                Spacer()
+                stat(garden.shotsToday, ko ? "오늘 마신 잔" : "Shots today")
+            }
+            // Split the year into two bands so each glass stays large enough to inspect.
+            let middle = garden.weeks.count / 2
+            grid(garden.weeks.prefix(middle))
+            grid(garden.weeks.dropFirst(middle))
+            HStack(spacing: 4) {
+                Text(shotRule)
+                Spacer()
+                Text(ko ? "안 마심" : "None")
+                ForEach(0..<5) { ShotGlass(level: $0, accent: green).frame(width: 14, height: 14) }
+                Text(ko ? "원샷" : "Bottoms up")
+            }.font(.system(size: 11)).foregroundStyle(.secondary)
+            if let top = garden.topGame {
+                HStack(spacing: 4) {
+                    Text((ko ? "제일 많이 마신 게임" : "Most poured") + " ·").foregroundStyle(.secondary)
+                    Text(top).fontWeight(.semibold).foregroundStyle(green).lineLimit(1).help(top)
+                }.font(.system(size: 13))
+            }
+            let badges = shownBadges
+            VStack(alignment: .leading, spacing: 6) {
+                ForEach(Array(stride(from: 0, to: badges.count, by: 3)), id: \.self) { i in
+                    HStack(spacing: 6) {
+                        ForEach(badges[i...].prefix(3), id: \.0.id) { badge, left in chip(badge, left: left) }
+                    }
+                }
+            }
+        }
+    }
+
+    private var message: String {
         let g = garden
         if !g.any { return ko ? "게임을 하면 첫 잔이 채워져요." : "Play a game to pour your first shot." }
-        if g.playedToday && g.streak >= 2 { return ko ? "\(g.streak)일 연속 짠!" : "\(g.streak) days in a row. Cheers!" }
         if g.playedToday { return ko ? "오늘 \(g.shotsToday)잔 짠!" : "\(g.shotsToday) \(g.shotsToday == 1 ? "shot" : "shots") today. Cheers!" }
-        if g.streak >= 2 { return ko ? "\(g.streak)일 연속 짠! 오늘도 한 잔 할까요?" : "\(g.streak) days in a row. One more shot today?" }
-        if g.streak == 1 { return ko ? "어제 한 잔 했죠? 오늘도 한 잔 할까요?" : "One shot yesterday. Another today?" }
+        if let yesterday = g.recentDays.dropLast().last, yesterday.shots > 0 {
+            if ko { return "어제 \(yesterday.shots)잔. 오늘도 한 잔 할까요?" }
+            return yesterday.shots == 1 ? "One shot yesterday. Another today?" : "\(yesterday.shots) shots yesterday. Another today?"
+        }
         return ko ? "오랜만이에요. 오늘 한 잔 할까요?" : "Been a while. One shot today?"
     }
 
@@ -113,23 +176,36 @@ struct SojuGardenCard: View {
         Color(red: 0.6, green: 0.63, blue: 0.68), Color(red: 0.85, green: 0.65, blue: 0.13), Color(red: 0.2, green: 0.62, blue: 0.6),
         Color(red: 0.27, green: 0.55, blue: 0.9), Color(red: 0.6, green: 0.35, blue: 0.85), Color(red: 0.86, green: 0.25, blue: 0.3)]
 
-    private var rankPill: some View {
-        let r = garden.rank
-        let next = garden.nextRank.map { ko ? " · \($0.0.ko)까지 \($0.1)잔" : " · \($0.1) to \($0.0.en)" } ?? ""
-        return HStack(spacing: 5) {
-            Image(systemName: r.tier >= 6 ? "crown.fill" : "shield.fill").font(.system(size: 11)).foregroundStyle(Self.medal[r.tier])
-            Text(ko ? r.ko : r.en).font(.system(size: 12, weight: .semibold))
-            Text(next).font(.system(size: 11)).foregroundStyle(.secondary)
-        }
-        .padding(.horizontal, 8).padding(.vertical, 3)
-        .background(Color.primary.opacity(0.05), in: Capsule())
-        .help(ko ? "계급: 마신 잔 수로 올라가요 (아이언부터 그랜드마스터까지)" : "Rank: goes up with the shots you pour, from Iron to Grandmaster")
+    private var shotRule: String { ko ? "게임 30분 = 소주 한 잔" : "30 min of play = 1 shot" }
+
+    private var rank: some View {
+        let r = garden.rank, promotion = garden.nextRank
+        return VStack(spacing: 5) {
+            HStack(spacing: 5) {
+                Image(systemName: r.tier >= 6 ? "crown.fill" : "shield.fill").foregroundStyle(Self.medal[r.tier])
+                Text(ko ? r.ko : r.en).fontWeight(.semibold)
+                Spacer()
+                if let (next, left) = promotion {
+                    Text(ko ? "\(next.ko)까지 \(left)잔" : "\(left) \(left == 1 ? "shot" : "shots") to \(next.en)")
+                        .foregroundStyle(.secondary)
+                }
+            }.font(.system(size: 12))
+            if let (next, _) = promotion {
+                let progress = CGFloat(garden.allShots - r.shots) / CGFloat(next.shots - r.shots)
+                GeometryReader { size in
+                    Capsule().fill(green).frame(width: size.size.width * progress)
+                }.frame(height: 4).background(Color.primary.opacity(0.10), in: Capsule()).accessibilityHidden(true)
+            }
+        }.help(shotRule)
     }
 
-    private func stat(_ n: Int, _ label: String, tight: Bool = false) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: tight ? 0 : 3) {
-            Text(String(n)).font(.system(size: 18, weight: .semibold, design: .rounded)).foregroundStyle(green)
-            Text(label).font(.system(size: 13)).foregroundStyle(.secondary)
+    private func stat(_ n: Int, _ label: String, days: Bool = false) -> some View {
+        VStack(alignment: .leading, spacing: 1) {
+            HStack(alignment: .firstTextBaseline, spacing: ko ? 0 : 3) {
+                Text(String(n)).font(.system(size: 18, weight: .semibold, design: .rounded))
+                if days { Text(ko ? "일" : n == 1 ? "day" : "days").font(.system(size: 12, weight: .medium)) }
+            }.foregroundStyle(green)
+            Text(label).font(.system(size: 12)).foregroundStyle(.secondary)
         }
     }
 
@@ -142,23 +218,21 @@ struct SojuGardenCard: View {
 
     private func chip(_ b: Garden.Badge, left: Int?) -> some View {
         let name = ko ? b.ko : b.en
-        let more = left.map { ko ? " · \($0)잔 남음" : " · \($0) more \($0 == 1 ? "shot" : "shots")" } ?? ""
+        let more = left.map { ko ? " · \($0)잔 남음" : " · \($0) left" } ?? ""
         return HStack(spacing: 4) {
             ShotGlass(level: b.id == "first" ? 2 : b.shots != nil ? 3 : 4, accent: green).frame(width: 12, height: 12)
-            Text(name + more).font(.system(size: 12, weight: .medium)).lineLimit(1)
+            Text(name + more).font(.system(size: 11, weight: .medium)).lineLimit(1).minimumScaleFactor(0.9)
         }
-        .padding(.horizontal, 9).padding(.vertical, 4)
+        .padding(.horizontal, 6).padding(.vertical, 4)
         .foregroundStyle(left == nil ? green : Color.secondary)
         .background(left == nil ? green.opacity(0.13) : Color.primary.opacity(0.05), in: Capsule())
         .help(left == nil ? name : (ko ? "다음 배지: " : "Next badge: ") + name + more)
     }
 
-    private var grid: some View {
+    private func grid(_ weeks: ArraySlice<[GardenDay?]>) -> some View {
+        let cell: CGFloat = 10, gap: CGFloat = 1.5
         let cal = Calendar.current
-        let f = DateFormatter()
-        f.locale = Locale(identifier: ko ? "ko_KR" : "en_US")
-        f.setLocalizedDateFormatFromTemplate("MMM")
-        let firstDays = garden.weeks.map { $0.first ?? nil }
+        let months = weeks.map { ($0.first ?? nil)?.date.formatted(.dateTime.month(.abbreviated).locale(gardenLocale)) ?? "" }
         return HStack(alignment: .top, spacing: 6) {
             VStack(alignment: .trailing, spacing: gap) {
                 Color.clear.frame(width: 1, height: 12)
@@ -168,19 +242,15 @@ struct SojuGardenCard: View {
             }
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: gap) {
-                    ForEach(Array(firstDays.enumerated()), id: \.offset) { i, day in
-                        let label: String = {
-                            guard let d = day, i < firstDays.count - 2 else { return "" }
-                            let prev = i > 0 ? firstDays[i - 1] : nil
-                            return prev.map { cal.component(.month, from: $0.date) != cal.component(.month, from: d.date) } ?? true
-                                ? f.string(from: d.date) : ""
-                        }()
+                    ForEach(months.indices, id: \.self) { i in
+                        // Leave room for the label and skip a lone first week of the previous month.
+                        let startsMonth = i == 0 || months[i] != months[i - 1]
+                        let label = startsMonth && i + 1 < months.count && months[i] == months[i + 1] ? months[i] : ""
                         Text(label).font(.system(size: 10)).foregroundStyle(.secondary).fixedSize().frame(width: cell, height: 12, alignment: .leading)
                     }
                 }
-                // The year is one drawing, not a view per day: some 370 small canvases, laid out twice by ViewThatFits and made
-                // again each time the library came back, held the page for a moment on every click.
-                let weeks = garden.weeks, step = cell + gap, accent = green
+                // Draw a whole band at once instead of creating a canvas per day.
+                let step = cell + gap, accent = green
                 Canvas { ctx, _ in
                     let face = Color(nsColor: .windowBackgroundColor)
                     for (c, week) in weeks.enumerated() {
@@ -194,7 +264,8 @@ struct SojuGardenCard: View {
                 .onContinuousHover { phase in
                     guard case .active(let at) = phase else { hoverTip = ""; return }
                     let c = Int(at.x / step), r = Int(at.y / step)
-                    let day = c >= 0 && c < weeks.count && r >= 0 && r < 7 && r < weeks[c].count ? weeks[c][r] : nil
+                    let column = weeks.startIndex + c
+                    let day = weeks.indices.contains(column) && weeks[column].indices.contains(r) ? weeks[column][r] : nil
                     let now = day.map(tip) ?? ""
                     if now != hoverTip { hoverTip = now }
                 }
@@ -208,38 +279,16 @@ struct SojuGardenCard: View {
         return symbols[(cal.firstWeekday - 1 + row) % 7]
     }
 
+    private func duration(_ minutes: Int) -> String {
+        let h = minutes / 60, m = minutes % 60
+        return ko ? (h > 0 ? "\(h)시간 \(m)분" : "\(m)분") : (h > 0 ? "\(h)h \(m)m" : "\(m)m")
+    }
+
     private func tip(_ d: GardenDay) -> String {
-        let f = DateFormatter()
-        f.locale = Locale(identifier: ko ? "ko_KR" : "en_US")
-        f.setLocalizedDateFormatFromTemplate(ko ? "MMMdE" : "EMMMd")
-        let date = f.string(from: d.date)
+        let date = d.date.formatted(.dateTime.weekday(.abbreviated).month(.abbreviated).day().locale(gardenLocale))
         if d.minutes == 0 { return date + " · " + (ko ? "안 마심" : "no shots") }
-        let h = d.minutes / 60, m = d.minutes % 60
-        let time = ko ? (h > 0 ? "\(h)시간 \(m)분" : "\(m)분") : (h > 0 ? "\(h)h \(m)m" : "\(m)m")
         let shots = ko ? "\(d.shots)잔" : "\(d.shots) \(d.shots == 1 ? "shot" : "shots")"
-        return ([date + " · " + shots + ", " + time] + (d.titles.isEmpty ? [] : [d.titles.joined(separator: ", ")])).joined(separator: "\n")
-    }
-}
-
-/// The app icon's speech: a white box with its tail pointing left at the bottle, set apart from it.
-private struct Bubble: View {
-    var text: String
-    var body: some View {
-        Text(text).font(.system(size: 14, weight: .medium))
-            .padding(.horizontal, 11).padding(.vertical, 7)
-            .background(Color.primary.opacity(0.06), in: RoundedRectangle(cornerRadius: 9))
-            .background(alignment: .leading) {
-                Tail().fill(Color.primary.opacity(0.06)).frame(width: 7, height: 10).offset(x: -7)
-            }
-    }
-}
-
-private struct Tail: Shape {
-    func path(in r: CGRect) -> Path {
-        var p = Path()
-        p.move(to: CGPoint(x: r.maxX, y: r.minY)); p.addLine(to: CGPoint(x: r.minX, y: r.midY))
-        p.addLine(to: CGPoint(x: r.maxX, y: r.maxY)); p.closeSubpath()
-        return p
+        return ([date + " · " + shots + ", " + duration(d.minutes)] + (d.titles.isEmpty ? [] : [d.titles.joined(separator: ", ")])).joined(separator: "\n")
     }
 }
 

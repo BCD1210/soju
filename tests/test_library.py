@@ -370,6 +370,35 @@ class LibraryTests(unittest.TestCase):
         self.assertIsNone(executable_icon(broken, self.base / 'art'))
         self.assertFalse((self.base / 'art').exists())
 
+    def test_only_requested_launcher_icons_are_in_the_desktop_snapshot(self):
+        import io
+        client = self.put(self.base / 'Program Files/Store/client.exe', b'MZ')
+        link = self.base / 'link.exe'
+        link.symlink_to(client)
+        def listing(*args):
+            argv = ['game-library.py', 'list', '--base', str(self.base), *args]
+            with patch('sys.argv', argv), patch('sys.stdout', new_callable=io.StringIO) as output:
+                library.main()
+            return json.loads(output.getvalue())
+        with patch.object(library, 'executable_icon', return_value='cached.ico') as extract:
+            plain = listing()
+            self.assertNotIn('launcher_icons', plain)
+            result = listing('--launcher-icon', 'gog', str(client), '--launcher-icon', 'ea', str(link))
+            self.assertEqual(result.pop('launcher_icons'), {'gog': 'cached.ico'})
+            self.assertEqual(result.keys(), plain.keys())
+            extract.assert_called_once_with(client, self.base / 'library-artwork')
+
+    def test_bad_launcher_icons_leave_the_library_usable(self):
+        import os
+        self.steam()
+        broken = self.put(self.base / 'an invalid client.exe', b'MZ' + bytes(100))
+        result = json.loads(subprocess.check_output(
+            ['bash', ROOT / 'scripts/desktop-action.sh', 'library', '--launcher-icon', 'steam', broken,
+             '--launcher-icon', 'epic', self.base / 'missing.exe'], env=dict(os.environ, SOJU_BASE=str(self.base))))
+        self.assertEqual(result['launcher_icons'], {})
+        self.assertEqual([g['id'] for g in result['games']], ['steam:123'])
+        self.assertEqual(result['warnings'], [])
+
     def test_gog_successful_handoff_is_not_reported_as_failure(self):
         success = "Initialization strategy returned exit code -1 (Message passed in argument has been sent successfully to another client.)"
         for message, code, expected in [(success, 255, 0), ('Unexpected failure', 255, 255), (success, 1, 1), ('Started', 0, 0)]:
