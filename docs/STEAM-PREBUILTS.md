@@ -71,6 +71,27 @@ temporary DXMT prefix. The animated green area should be 480 by 260, inset
 `DXMT_DEBUG_METAL_VIEW=1` the log should show a child HWND and a non-null
 layer. Run again without arguments to check the top-level swapchain.
 
+To test the Steam client itself, use a disposable copy of the Wine 11
+runtime and prefix, with both rebuilt libraries installed in the copy.
+Build a test wrapper from the same source as the support package:
+
+```bash
+x86_64-w64-mingw32-gcc -O2 -Wall -municode -DUNICODE -D_UNICODE \
+  -DSOJU_TEST_METAL -o steamwebhelper-metal-test.exe \
+  third_party/steam-on-m1-wine/steamwebhelper-wrapper.c -static -lshell32 -mwindows
+```
+
+In the copy, set `d3d10core`, `d3d11`, `dxgi` and `winemetal` to `builtin`
+only under `HKCU\Software\Wine\AppDefaults\steamwebhelper_real.exe\DllOverrides`.
+Replace the wrapper at `bin/cef/cef.win64/steamwebhelper.exe` in the copied
+Steam directory. Keep `steamwebhelper_real.exe` intact. Start the copied
+`steam.exe` with its usual `-no-cef-sandbox -cef-single-process` flags via
+the copied Wine executable and prefix. The regular launcher would repair
+the wrapper. Check that Store and Library both render, that a game preview
+opens on hover, and that the helper stays alive when switching tabs.
+Discard the test copy after exiting Steam. The support build leaves
+`SOJU_TEST_METAL` undefined.
+
 The patched Wine 11.0 server reapplies thread priorities once the macOS task
 port is available (`patches/steam-wineserver-priority.patch`, LGPL-2.1-or-later).
 The build uses the header in `third_party/libinotify-kqueue` and links against
