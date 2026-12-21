@@ -38,6 +38,7 @@ apply_once(){
   git -C "$1" apply --reverse --check "$2" 2>/dev/null || git -C "$1" apply "$2"
 }
 apply_once wine "$ROOT/patches/steam-winemac.patch"
+apply_once wine "$ROOT/patches/steam-precise-scrolling.patch"
 # Surround audio on stereo Macs and short dropouts at 48 kHz (#93).
 apply_once wine "$ROOT/patches/steam-wine-audio.patch"
 # 32-bit games: return to 32-bit code with lretq under Rosetta 2 (CrossOver hack 20760), and accept the
@@ -82,6 +83,7 @@ cd ../wine
 mkdir -p build
 cd build
 [ -f Makefile ] || arch -x86_64 ../configure --enable-win64 --disable-tests --without-freetype \
+  CC='clang -arch x86_64' CXX='clang++ -arch x86_64' \
   CFLAGS='-fvisibility=default -O2 -Wno-error -mmacosx-version-min=14.0' \
   CXXFLAGS='-fvisibility=default -O2 -Wno-error -mmacosx-version-min=14.0'
 arch -x86_64 make -j"$JOBS" dlls/winemac.drv/winemac.so dlls/winecoreaudio.drv/winecoreaudio.so \

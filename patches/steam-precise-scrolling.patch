@@ -1,0 +1,51 @@
+--- a/dlls/winemac.drv/cocoa_app.m
++++ b/dlls/winemac.drv/cocoa_app.m
+@@ -1727,7 +1727,19 @@
+                 x *= 6;
+                 y *= 6;
+ 
+-                if (use_precise_scrolling)
++                if (use_precise_scrolling && continuous && steam_webhelper)
++                {
++                    /* Steam's Chromium scrolls 100 pixels per 120 wheel units.
++                       Wine's 6 units per pixel therefore scroll five times too far.
++                       Carry sub-unit motion across events, separately on each axis. */
++                    accumScrollX += x / 5;
++                    accumScrollY += y / 5;
++                    event->mouse_scroll.x_scroll = round(accumScrollX);
++                    event->mouse_scroll.y_scroll = round(accumScrollY);
++                    accumScrollX -= event->mouse_scroll.x_scroll;
++                    accumScrollY -= event->mouse_scroll.y_scroll;
++                }
++                else if (use_precise_scrolling)
+                 {
+                     event->mouse_scroll.x_scroll = x;
+                     event->mouse_scroll.y_scroll = y;
+--- a/dlls/winemac.drv/macdrv_cocoa.h
++++ b/dlls/winemac.drv/macdrv_cocoa.h
+@@ -123,6 +123,7 @@
+ extern bool use_confinement_cursor_clipping;
+ extern bool cursor_clipping_locks_windows;
+ extern bool use_precise_scrolling;
++extern bool steam_webhelper;
+ extern int gl_surface_mode;
+ extern CFDictionaryRef localized_strings;
+ extern bool retina_enabled;  /* Whether Retina mode is enabled via registry setting. */
+--- a/dlls/winemac.drv/macdrv_main.c
++++ b/dlls/winemac.drv/macdrv_main.c
+@@ -55,6 +55,7 @@
+ bool use_confinement_cursor_clipping = true;
+ bool cursor_clipping_locks_windows = true;
+ bool use_precise_scrolling = true;
++bool steam_webhelper;
+ int gl_surface_mode = GL_SURFACE_IN_FRONT_OPAQUE;
+ bool retina_enabled = false;
+ bool enable_app_nap = false;
+@@ -291,6 +292,7 @@
+     appname = NtCurrentTeb()->Peb->ProcessParameters->ImagePathName.Buffer;
+     if ((p = wcsrchr(appname, '/'))) appname = p + 1;
+     if ((p = wcsrchr(appname, '\\'))) appname = p + 1;
++    steam_webhelper = !wcsicmp(appname, u"steamwebhelper_real.exe");
+     len = lstrlenW(appname);
+ 
+     if (len && len < MAX_PATH)

@@ -385,6 +385,14 @@ class SupportManifestTests(unittest.TestCase):
         self.assertIn("winecoreaudio-patched.so", files)
         self.assertIn("mmdevapi-x64.dll", files)
 
+    def test_steam_precise_scrolling_is_built_for_the_wrapped_browser(self):
+        build = (ROOT/"scripts/build-steam-support.sh").read_text()
+        self.assertIn('apply_once wine "$ROOT/patches/steam-precise-scrolling.patch"', build)
+        patch = (ROOT/"patches/steam-precise-scrolling.patch").read_text()
+        self.assertIn("use_precise_scrolling && continuous && steam_webhelper", patch)
+        self.assertIn('steam_webhelper = !wcsicmp(appname, u"steamwebhelper_real.exe")', patch)
+        self.assertIn("dlls/winemac.drv/winemac.so output/winemac-patched.so", build)
+
     def test_mouse_in_pointer_backport_is_built_and_installed(self):
         build = (ROOT/"scripts/build-steam-support.sh").read_text()
         self.assertIn('apply_once wine "$ROOT/patches/steam-mouse-in-pointer.patch"', build)
