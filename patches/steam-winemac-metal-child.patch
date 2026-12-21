@@ -1,12 +1,11 @@
 --- a/dlls/winemac.drv/window.c
 +++ b/dlls/winemac.drv/window.c
-@@ -1155,16 +1155,41 @@
-     NtUserMapWindowPoints(hwnd, toplevel, (POINT *)&rect, 2, NtUserGetWinMonitorDpi(toplevel, MDT_RAW_DPI));
+@@ -1156,14 +1156,26 @@
  
      surface = client_surface_create(sizeof(*surface), &macdrv_client_surface_funcs, hwnd);
+-    surface->cocoa_view = macdrv_create_view(cgrect_from_rect(rect));
 +    if (!surface) return NULL;
-     surface->cocoa_view = macdrv_create_view(cgrect_from_rect(rect));
-+    if (!surface->cocoa_view)
++    if (!(surface->cocoa_view = macdrv_create_view(cgrect_from_rect(rect))))
 +    {
 +        client_surface_release(&surface->client);
 +        return NULL;
@@ -24,28 +23,65 @@
      return surface;
 +}
 +
-+/* Child HWNDs have no NSWindow. Use the same client surface as Vulkan so
-+ * Wine keeps the child view aligned with its parent and detaches it on
-+ * destruction. The swapchain owns the surface, DXMT owns the device. */
-+struct client_surface *macdrv_create_dxmt_surface(HWND hwnd, macdrv_metal_device device,
-+                                                  macdrv_metal_layer *layer)
++/* A child has no NSWindow. Let Wine position and detach its client view. */
++struct client_surface *macdrv_create_child_view(void *hwnd, macdrv_view *view)
 +{
 +    HWND root = NtUserGetAncestor(hwnd, GA_ROOT);
 +    struct macdrv_client_surface *surface;
 +
 +    if (!root || root == hwnd || !macdrv_get_cocoa_window(root, FALSE)) return NULL;
 +    if (!(surface = macdrv_client_surface_create(hwnd))) return NULL;
-+    surface->metal_view = macdrv_view_create_metal_view(surface->cocoa_view, device);
-+    if (surface->metal_view && (*layer = macdrv_view_get_metal_layer(surface->metal_view)))
-+        return &surface->client;
++    *view = surface->cocoa_view;
++    return &surface->client;
+ }
+ 
+--- a/dlls/winemac.drv/macdrv_cocoa.h
++++ b/dlls/winemac.drv/macdrv_cocoa.h
+@@ -526,4 +526,6 @@
+ extern macdrv_metal_device macdrv_create_metal_device(void);
+ extern void macdrv_release_metal_device(macdrv_metal_device d);
++extern struct client_surface *macdrv_create_child_view(void *hwnd, macdrv_view *view);
++extern void client_surface_release(struct client_surface *surface);
+ extern macdrv_metal_view macdrv_view_create_metal_view(macdrv_view v, macdrv_metal_device d);
+ extern macdrv_metal_layer macdrv_view_get_metal_layer(macdrv_metal_view v);
+--- a/dlls/winemac.drv/cocoa_window.m
++++ b/dlls/winemac.drv/cocoa_window.m
+@@ -352,4 +352,5 @@
+ }
+ 
++    @property (assign) struct client_surface *clientSurface;
+     - (id) initWithFrame:(NSRect)frame device:(id<MTLDevice>)device;
+ 
+@@ -3952,4 +3953,21 @@
+ }
+ 
++macdrv_metal_view macdrv_create_child_metal_view(void *hwnd, macdrv_metal_device device, macdrv_metal_layer *layer)
++{
++    macdrv_view view;
++    struct client_surface *surface = macdrv_create_child_view(hwnd, &view);
++    if (!surface) return NULL;
 +
-+    client_surface_release(&surface->client);
++    macdrv_metal_view metal = macdrv_view_create_metal_view(view, device);
++    if (metal && (*layer = macdrv_view_get_metal_layer(metal)))
++    {
++        ((WineMetalView *)metal).clientSurface = surface;
++        return metal;
++    }
++    if (metal) macdrv_view_release_metal_view(metal);
++    client_surface_release(surface);
 +    return NULL;
 +}
 +
-+void macdrv_release_dxmt_surface(struct client_surface *surface)
-+{
-+    client_surface_release(surface);
+ macdrv_metal_layer macdrv_view_get_metal_layer(macdrv_metal_view v)
+ {
+@@ -3967,8 +3985,10 @@
+ {
+     WineMetalView* view = (WineMetalView*)v;
++    struct client_surface *surface = view.clientSurface;
+     OnMainThread(^{
+         [view removeFromSuperview];
+         [view release];
+     });
++    if (surface) client_surface_release(surface);
  }
  
- /**********************************************************************

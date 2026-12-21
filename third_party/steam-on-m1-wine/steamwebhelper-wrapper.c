@@ -85,14 +85,7 @@
  *     itself block the Metal view handover, contrary to what we
  *     suspected during the v0.5 investigation.
  */
-/* Developer build for a separate Wine 11 test prefix with a matched
- * winemac / DXMT pair. See docs/STEAM-PREBUILTS.md. */
-#ifdef SOJU_TEST_METAL
-#define EXTRA_FLAGS  L"--single-process --in-process-gpu --use-gl=angle --use-angle=d3d11 " \
-                     L"--disable-direct-composition --ignore-gpu-blocklist --enable-gpu-rasterization"
-#else
 #define EXTRA_FLAGS  L"--disable-gpu --single-process"
-#endif
 #define REAL_BINARY  L"steamwebhelper_real.exe"
 
 /*

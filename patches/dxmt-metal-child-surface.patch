@@ -1,64 +1,16 @@
 --- a/src/winemetal/unix/winemetal_unix.c
 +++ b/src/winemetal/unix/winemetal_unix.c
-@@ -1573,6 +1573,24 @@
-   void (*macdrv_view_release_metal_view)(macdrv_metal_view v);
-   void (*on_main_thread)(dispatch_block_t b);
- };
-+
-+/* A child swapchain owns a Wine client surface instead of a bare NSView.
-+ * Keep Wine's layout opaque and release it on the calling Wine thread. */
-+struct client_surface;
-+@interface DXMTChildSurface : NSObject {
-+@public
-+  struct client_surface *surface;
-+  void (*release_surface)(struct client_surface *);
-+}
-+@end
-+
-+@implementation DXMTChildSurface
-+- (void)dealloc {
-+  if (surface)
-+    release_surface(surface);
-+  [super dealloc];
-+}
-+@end
- 
- static NTSTATUS
- _CreateMetalViewFromHWND(void *obj) {
-@@ -1661,6 +1679,25 @@
-   if (debug_metal_view)
+@@ -1662,4 +1662,13 @@
      fprintf(stderr, "[dxmt/winemetal] CreateMetalViewFromHWND: cocoa_window=%p\n", (void *)window);
    if (!window) {
-+    struct client_surface *(*create)(HWND, macdrv_metal_device, macdrv_metal_layer *) =
-+        dlsym(RTLD_DEFAULT, "macdrv_create_dxmt_surface");
-+    void (*destroy)(struct client_surface *) = dlsym(RTLD_DEFAULT, "macdrv_release_dxmt_surface");
-+    if (create && destroy) {
-+      macdrv_metal_layer layer = NULL;
-+      DXMTChildSurface *child = [DXMTChildSurface new];
-+      if (!child)
-+        return STATUS_UNSUCCESSFUL;
-+      child->release_surface = destroy;
-+      child->surface = create(hwnd, device, &layer);
-+      if (child->surface) {
-+        params->ret_view = (obj_handle_t)child;
-+        params->ret_layer = (obj_handle_t)layer;
-+        if (debug_metal_view)
-+          fprintf(stderr, "[dxmt/winemetal] child hwnd=%p layer=%p\n", (void *)hwnd, (void *)layer);
-+        return STATUS_SUCCESS;
-+      }
-+      [child release];
++    macdrv_metal_layer layer;
++    macdrv_metal_view (*create_child)(HWND, macdrv_metal_device, macdrv_metal_layer *) =
++        dlsym(RTLD_DEFAULT, "macdrv_create_child_metal_view");
++    macdrv_metal_view child = create_child ? create_child(hwnd, device, &layer) : NULL;
++    if (child) {
++      params->ret_view = (obj_handle_t)child;
++      params->ret_layer = (obj_handle_t)layer;
++      return STATUS_SUCCESS;
 +    }
      fprintf(stderr,
              "[dxmt/winemetal] CreateMetalViewFromHWND: macdrv_get_cocoa_window "
-             "returned NULL for hwnd=%p. The window is probably still in the "
-@@ -1736,6 +1773,10 @@
-   }
- 
-   macdrv_metal_view victim = (macdrv_metal_view)params->handle;
-+  if ([(id)victim isKindOfClass:[DXMTChildSurface class]]) {
-+    [(id)victim release];
-+    return STATUS_SUCCESS;
-+  }
-   if (!pfn_macdrv_view_release_metal_view || !victim)
-     return STATUS_SUCCESS;
- 
