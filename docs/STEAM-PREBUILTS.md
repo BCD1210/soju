@@ -57,6 +57,20 @@ The build also stages `win32u-patched.so` with Wine's mouse-to-pointer support
 (`patches/steam-mouse-in-pointer.patch`, LGPL-2.1-or-later). It uses the runtime's
 FreeType and MoltenVK. Setup installs it only when the support manifest lists it.
 
+For a DXMT swapchain targeting a child window, the next build pairs
+`patches/steam-winemac-metal-child.patch` (Wine, LGPL-2.1-or-later) with
+`patches/dxmt-metal-child-surface.patch` (DXMT, MIT). Wine positions a client
+view inside the top-level window and detaches it when the child closes. DXMT
+holds the surface until the swapchain is released. This requires the two
+windows to belong to the same process. Steam's browser still defaults to
+software rendering.
+
+Run `tests/steam_d3d11_smoke.c` as a 64-bit executable with `--child` in a
+temporary DXMT prefix. The animated green area should be 480 by 260, inset
+32 pixels from the left and 40 from the top of the client area. With
+`DXMT_DEBUG_METAL_VIEW=1` the log should show a child HWND and a non-null
+layer. Run again without arguments to check the top-level swapchain.
+
 The patched Wine 11.0 server reapplies thread priorities once the macOS task
 port is available (`patches/steam-wineserver-priority.patch`, LGPL-2.1-or-later).
 The build uses the header in `third_party/libinotify-kqueue` and links against

@@ -1,0 +1,51 @@
+--- a/dlls/winemac.drv/window.c
++++ b/dlls/winemac.drv/window.c
+@@ -1155,16 +1155,41 @@
+     NtUserMapWindowPoints(hwnd, toplevel, (POINT *)&rect, 2, NtUserGetWinMonitorDpi(toplevel, MDT_RAW_DPI));
+ 
+     surface = client_surface_create(sizeof(*surface), &macdrv_client_surface_funcs, hwnd);
++    if (!surface) return NULL;
+     surface->cocoa_view = macdrv_create_view(cgrect_from_rect(rect));
++    if (!surface->cocoa_view)
++    {
++        client_surface_release(&surface->client);
++        return NULL;
++    }
+     macdrv_set_view_hidden(surface->cocoa_view, TRUE);
+-
+-    if (surface)
+-    {
+-        macdrv_client_surface_update(&surface->client);
+-        macdrv_client_surface_present(&surface->client, 0);
+-    }
+-
++    macdrv_client_surface_update(&surface->client);
++    macdrv_client_surface_present(&surface->client, 0);
+     return surface;
++}
++
++/* Child HWNDs have no NSWindow. Use the same client surface as Vulkan so
++ * Wine keeps the child view aligned with its parent and detaches it on
++ * destruction. The swapchain owns the surface, DXMT owns the device. */
++struct client_surface *macdrv_create_dxmt_surface(HWND hwnd, macdrv_metal_device device,
++                                                  macdrv_metal_layer *layer)
++{
++    HWND root = NtUserGetAncestor(hwnd, GA_ROOT);
++    struct macdrv_client_surface *surface;
++
++    if (!root || root == hwnd || !macdrv_get_cocoa_window(root, FALSE)) return NULL;
++    if (!(surface = macdrv_client_surface_create(hwnd))) return NULL;
++    surface->metal_view = macdrv_view_create_metal_view(surface->cocoa_view, device);
++    if (surface->metal_view && (*layer = macdrv_view_get_metal_layer(surface->metal_view)))
++        return &surface->client;
++
++    client_surface_release(&surface->client);
++    return NULL;
++}
++
++void macdrv_release_dxmt_surface(struct client_surface *surface)
++{
++    client_surface_release(surface);
+ }
+ 
+ /**********************************************************************

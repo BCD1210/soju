@@ -6,6 +6,7 @@
 /* Hardware rendering smoke test. No store account or installed game is needed. */
 int wmain(int argc, wchar_t **argv) {
     BOOL expect_dxvk = argc > 1 && wcscmp(argv[1], L"--dxvk") == 0;
+    BOOL child = argc > 1 && wcscmp(argv[1], L"--child") == 0;
     HINSTANCE instance = GetModuleHandleW(NULL);
     WNDCLASSW wc = {0};
     wc.lpfnWndProc = DefWindowProcW;
@@ -15,12 +16,20 @@ int wmain(int argc, wchar_t **argv) {
     HWND window = CreateWindowW(wc.lpszClassName, L"Soju D3D11 rendering check",
         WS_OVERLAPPEDWINDOW | WS_VISIBLE, 180, 140, 640, 420, NULL, NULL, instance, NULL);
     if (!window) return 1;
+    /* Chromium presents into a child of its main window. Leave a margin on
+       all sides so attaching the layer to the whole window is visible. */
+    HWND output = window;
+    if (child) {
+        output = CreateWindowW(wc.lpszClassName, NULL, WS_CHILD | WS_VISIBLE,
+            32, 40, 480, 260, window, NULL, instance, NULL);
+        if (!output) return 1;
+    }
     DXGI_SWAP_CHAIN_DESC desc = {0};
-    desc.BufferDesc.Width = 640; desc.BufferDesc.Height = 420;
+    desc.BufferDesc.Width = child ? 480 : 640; desc.BufferDesc.Height = child ? 260 : 420;
     desc.BufferDesc.Format = DXGI_FORMAT_R8G8B8A8_UNORM;
     desc.SampleDesc.Count = 1;
     desc.BufferUsage = DXGI_USAGE_RENDER_TARGET_OUTPUT;
-    desc.BufferCount = 2; desc.OutputWindow = window; desc.Windowed = TRUE;
+    desc.BufferCount = 2; desc.OutputWindow = output; desc.Windowed = TRUE;
     desc.SwapEffect = DXGI_SWAP_EFFECT_DISCARD;
     ID3D11Device *device = NULL;
     ID3D11DeviceContext *context = NULL;
