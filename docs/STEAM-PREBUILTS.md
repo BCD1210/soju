@@ -53,6 +53,14 @@ brew install cmake ninja bison flex freetype gettext mingw-w64 python
 SOJU_STEAM_BUILD="$PWD/steam-build" bash scripts/build-steam-support.sh
 ```
 
+The next build of `winemac-patched.so` includes `patches/steam-precise-scrolling.patch`
+(LGPL-2.1-or-later). Only Steam's wrapped browser (`steamwebhelper_real.exe`)
+uses the adjusted continuous scroll deltas. At the default three lines per wheel
+step, 24 two-pixel events should move the Store about 48 CSS pixels in either
+direction. A discrete wheel step should still move it 100 pixels. Check both
+axes and keep Wine's original scaling for games and for non-precise scrolling.
+Existing prebuilt packages need a new support release to pick up this change.
+
 The build also stages `win32u-patched.so` with Wine's mouse-to-pointer support
 (`patches/steam-mouse-in-pointer.patch`, LGPL-2.1-or-later). It uses the runtime's
 FreeType and MoltenVK. Setup installs it only when the support manifest lists it.
