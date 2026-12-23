@@ -622,6 +622,27 @@ class DownloadCheckTests(unittest.TestCase):
             self.assertIn("lib/wine/i386-windows/esent.dll", script)
             self.assertIn("lib/wine/i386-windows/ntdll.dll", script)
 
+    def test_update_and_doctor_check_steam_support_version(self):
+        update = (ROOT / "scripts/update.sh").read_text(encoding="utf-8")
+        doctor = (ROOT / "scripts/doctor.sh").read_text(encoding="utf-8")
+        self.assertIn("update_steam_support", update)
+        self.assertIn("setup-steam-games.sh", update)
+        self.assertIn("steam-support.json", doctor)
+        self.assertIn("STEAM_PIN", doctor)
+
+    def test_soju_plays_parses_d1_errors_cleanly(self):
+        import importlib.util
+        spec = importlib.util.spec_from_file_location("soju_plays", ROOT / "site/soju_plays.py")
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        ok = '[{"results":[{"game":"steam:10","title":"Test","players":2,"minutes":15}]}]'
+        self.assertEqual(len(mod.parse_d1_output(ok)), 1)
+        err = '{"error":{"text":"token expired"}}'
+        with self.assertRaises(RuntimeError) as ctx:
+            mod.parse_d1_output(err)
+        self.assertIn("token expired", str(ctx.exception))
+
 
 if __name__ == "__main__":
     unittest.main()
+

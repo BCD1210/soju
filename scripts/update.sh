@@ -126,6 +126,14 @@ if [ -f "$BASE/steam-bottle/drive_c/Program Files (x86)/Steam/steam.exe" ] && \
     echo "  could not add it; Steam games with WMA voices stay silent until soju update retries"
 fi
 
+update_steam_support() {
+  if [ -f "$BASE/steam-bottle/drive_c/Program Files (x86)/Steam/steam.exe" ]; then
+    echo "  checking Steam components"
+    SOJU_BASE="$BASE" bash "$ROOT/scripts/setup-steam-games.sh" || \
+      echo "  could not update Steam components; close Steam and run soju steam-games"
+  fi
+}
+
 # ---------- 2. Engine ----------
 say "[2/2] Checking the engine"
 if [ ! -x "$ENGINE/bin/wine" ]; then
@@ -147,7 +155,7 @@ if [ ! -f "$ENGINE/lib/wine/i386-windows/ntdll.dll" ] || [ ! -f "$ENGINE/lib/win
 fi
 
 if [ -n "$CUR" ] && [ "$CUR" = "$TAG" ] && [ "$ENGINE_COMPLETE" = 1 ]; then
-  echo "  engine is up to date ($TAG)"; complete_gptk; exit 0
+  echo "  engine is up to date ($TAG)"; complete_gptk; update_steam_support; exit 0
 fi
 if [ "$ENGINE_COMPLETE" = 0 ]; then
   echo "  installed engine is missing 32-bit Wine DLLs (i386-windows); re-downloading $TAG"
@@ -214,3 +222,4 @@ mv "$NEW" "$ENGINE"
 rm -rf "$OLD"
 echo "  engine updated to $TAG: $(DYLD_FALLBACK_LIBRARY_PATH="$ENGINE/lib:/usr/lib" "$ENGINE/bin/wine" --version)"
 complete_gptk
+update_steam_support

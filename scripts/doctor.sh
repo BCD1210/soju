@@ -110,7 +110,13 @@ echo "Bottles ($BASE)"
 if [ -f "$BASE/steam-bottle/drive_c/Program Files (x86)/Steam/steam.exe" ]; then
   pass "Steam bottle"
   if [ -f "$BASE/steam-runtime/.soju-runtime" ] && [ -f "$BASE/steam-bottle/.soju-steam-games" ]; then
-    pass "Soju private Steam runtime / D3D11 components installed"
+    STEAM_VER=$(cat "$BASE/steam-runtime/.soju-runtime" 2>/dev/null || true)
+    STEAM_PIN=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1])).get("version",""))' "$ROOT/resources/steam-support.json" 2>/dev/null || true)
+    if [ -n "$STEAM_PIN" ] && [ "$STEAM_VER" != "$STEAM_PIN" ]; then
+      warn "Soju Steam runtime is outdated (${STEAM_VER:-unknown}, latest $STEAM_PIN): close Steam and run soju update"
+    else
+      pass "Soju private Steam runtime / D3D11 components installed (${STEAM_VER:-ok})"
+    fi
   elif [ -f "$BASE/steam-support/winemac-patched.so" ]; then
     info "Legacy Steam renderer present; close Steam and run soju steam-games to migrate"
   else

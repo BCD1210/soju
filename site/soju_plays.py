@@ -25,11 +25,28 @@ def games(rows):
     return sorted(out, key=lambda g: (-g["players"], -g["minutes"], g["game"]))
 
 
+def parse_d1_output(text):
+    idx_arr = text.find("[")
+    idx_obj = text.find("{")
+    if idx_obj != -1 and (idx_arr == -1 or idx_obj < idx_arr):
+        try:
+            payload = json.loads(text[idx_obj:])
+            if isinstance(payload, dict) and "error" in payload:
+                err = payload["error"]
+                msg = err.get("text") if isinstance(err, dict) else str(err)
+                raise RuntimeError(f"D1 query error: {msg}")
+        except json.JSONDecodeError:
+            pass
+    if idx_arr == -1:
+        raise RuntimeError("D1 query returned no JSON results array")
+    return json.loads(text[idx_arr:])[0]["results"]
+
+
 if __name__ == "__main__":
     if sys.argv[1:] == ["--sql"]:
         print(SQL)
         sys.exit()
     text = sys.stdin.read()
-    rows = json.loads(text[text.index("["):])[0]["results"]
+    rows = parse_d1_output(text)
     OUT.write_text(json.dumps({"games": games(rows)}, ensure_ascii=False, indent=1) + "\n")
     print(f"{OUT.name}: {len(games(rows))} games")
