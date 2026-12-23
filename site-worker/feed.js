@@ -156,7 +156,7 @@ export async function feed(request, env, url) {
     const key = url.searchParams.get("k") || "";
     const row = /^[A-Za-z0-9_-]{20,64}$/.test(key) ? await db.prepare(`SELECT i.${col} AS bytes FROM images i JOIN posts p ON p.id = i.post WHERE i.id = ? AND i.k = ? AND p.hidden = 0 AND p.parent IS NULL`).bind(Number(pic[1]), key).first() : null;
     if (!row || !row.bytes) return new Response("not found", { status: 404, headers: { "cache-control": "no-store" } });
-    return new Response(row.bytes instanceof ArrayBuffer ? row.bytes : new Uint8Array(row.bytes), { headers: { "content-type": "image/jpeg", "cache-control": "public, max-age=31536000, immutable",
+    return new Response(row.bytes instanceof ArrayBuffer ? row.bytes : new Uint8Array(row.bytes), { headers: { "content-type": "image/jpeg", "cache-control": "private, max-age=3600",
       "x-content-type-options": "nosniff", "content-security-policy": "default-src 'none'; sandbox" } });
   }
   const me = await who(env, request);
@@ -175,7 +175,9 @@ export async function feed(request, env, url) {
     const withReplies = posts.filter((p) => p.replies > 0).map((p) => p.id);
     if (withReplies.length) {
       const marks = withReplies.map((_, i) => "?" + (i + 2)).join(",");
-      const tails = (await db.prepare(`SELECT ${COLS(true)} FROM posts p WHERE p.parent IN (${marks}) AND p.hidden = 0 ORDER BY p.id`).bind(me ? me.email : "", ...withReplies).all()).results;
+      const tails = (await db.prepare(
+        `SELECT * FROM (SELECT ${COLS(true)}, ROW_NUMBER() OVER (PARTITION BY p.parent ORDER BY p.id) AS rn FROM posts p WHERE p.parent IN (${marks}) AND p.hidden = 0) WHERE rn <= ${FEED.TAIL} ORDER BY id`
+      ).bind(me ? me.email : "", ...withReplies).all()).results;
       for (const t of tails) { const p = posts.find((x) => x.id === t.parent); if (p && p.tail.length < FEED.TAIL) p.tail.push(shape(t, me)); }
     }
     const photos = await photosOf(db, posts.map((p) => p.id));

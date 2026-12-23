@@ -111,3 +111,94 @@ test("auth.js rejects oversized Apple callback POST and wrong handoff codes", as
   const cbRes = await auth(bigCb, env, cbUrl, { home: "didimlabs.com", games: {}, polar: async () => {}, org: "" });
   assert.match(await cbRes.text(), /broken/);
 });
+
+test("worker.js static proxy sets explicit Content-Security-Policy header", async () => {
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = async () => new Response("<html>ok</html>", { status: 200, headers: { "content-type": "text/html" } });
+  try {
+    const res = await worker.fetch(new Request("https://didimlabs.com/index.html"), {});
+    assert.equal(res.status, 200);
+    const csp = res.headers.get("content-security-policy") || "";
+    assert.match(csp, /default-src 'self'/);
+    assert.match(csp, /object-src 'none'/);
+    assert.match(csp, /frame-ancestors 'self'/);
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+});
+
+test("worker.js checkoutStatus enforces claim window and per-IP rate limit", async () => {
+  const id = "11111111-2222-3333-4444-555555555555";
+  const kv = new Map([[`c:${id}`, { at: Date.now() - 20 * 60 * 1000 }]]);
+  const env = {
+    POLAR_TOKEN: "test-token",
+    AUTH: { get: async (k) => kv.get(k) || null, put: async (k, v) => kv.set(k, JSON.parse(v)) },
+  };
+  const req = () => new Request(`https://didimlabs.com/api/didim/checkout/${id}`, {
+    headers: { "cf-connecting-ip": "198.51.100.10" },
+  });
+  const first = await worker.fetch(req(), env);
+  assert.equal(first.status, 200);
+  assert.deepEqual(await first.json(), { status: "claimed" });
+
+  let status = 200;
+  for (let i = 0; i < 25; i++) {
+    status = (await worker.fetch(req(), env)).status;
+    if (status === 429) break;
+  }
+  assert.equal(status, 429);
+});
+
+test("community.js enforces per-IP rate limit", async () => {
+  const fakeAuth = { get: async () => "exists", put: async () => {} };
+  let status = 200;
+  for (let i = 0; i < 7; i++) {
+    const req = new Request("https://didimlabs.com/api/notify", {
+      method: "POST",
+      headers: { "content-type": "application/json", "cf-connecting-ip": "198.51.100.20" },
+      body: JSON.stringify({ email: `u${i}@example.com`, source: "test" }),
+    });
+    status = (await notify(req, { AUTH: fakeAuth })).status;
+  }
+  assert.equal(status, 429);
+});
+
+test("auth.js /auth/start uses PKCE + nonce and callback rejects mismatched nonce", async () => {
+  const kv = new Map();
+  const env = {
+    GOOGLE_CLIENT_ID: "gid",
+    GOOGLE_CLIENT_SECRET: "gsec",
+    AUTH: {
+      get: async (k) => kv.get(k) || null,
+      put: async (k, v) => kv.set(k, JSON.parse(v)),
+      delete: async (k) => kv.delete(k),
+    },
+  };
+  const state = "b".repeat(40);
+  const startUrl = new URL(`https://didimlabs.com/auth/start?provider=google&state=${state}`);
+  const startRes = await auth(new Request(startUrl), env, startUrl, { home: "didimlabs.com", games: {}, polar: async () => {}, org: "" });
+  assert.equal(startRes.status, 302);
+  const loc = new URL(startRes.headers.get("location"));
+  assert.equal(loc.searchParams.get("code_challenge_method"), "S256");
+  assert.ok(loc.searchParams.get("code_challenge"));
+  assert.ok(loc.searchParams.get("nonce"));
+  const stored = kv.get("s:" + state);
+  assert.ok(stored.verifier);
+  assert.equal(stored.nonce, loc.searchParams.get("nonce"));
+
+  const realFetch = globalThis.fetch;
+  const header = Buffer.from(JSON.stringify({ alg: "RS256" })).toString("base64url");
+  const payload = Buffer.from(JSON.stringify({
+    aud: "gid", iss: "https://accounts.google.com", email: "u@example.com",
+    email_verified: true, exp: Math.floor(Date.now() / 1000) + 300, nonce: "wrong-nonce",
+  })).toString("base64url");
+  globalThis.fetch = async () => new Response(JSON.stringify({ id_token: `${header}.${payload}.sig` }), { status: 200 });
+  try {
+    const cbUrl = new URL(`https://didimlabs.com/auth/callback/google?state=${state}&code=testcode`);
+    const cbRes = await auth(new Request(cbUrl), env, cbUrl, { home: "didimlabs.com", games: {}, polar: async () => {}, org: "" });
+    assert.match(await cbRes.text(), /Sign-in didn't work/);
+    assert.equal(kv.get("s:" + state).status, "failed");
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+});

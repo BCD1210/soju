@@ -27,7 +27,12 @@ main{max-width:440px;text-align:center}img{width:72px;height:72px}h1{font-size:2
 
 const b64url = (bytes) => btoa(String.fromCharCode(...new Uint8Array(bytes))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 const b64urlText = (text) => b64url(new TextEncoder().encode(text));
-const claims = (jwt) => JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(jwt.split(".")[1].replace(/-/g, "+").replace(/_/g, "/")), (c) => c.charCodeAt(0))));
+const sha256b64url = async (text) => b64url(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text)));
+const claims = (jwt) => {
+  const seg = jwt.split(".")[1].replace(/-/g, "+").replace(/_/g, "/");
+  const padded = seg + "=".repeat((4 - (seg.length % 4)) % 4);
+  return JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(padded), (c) => c.charCodeAt(0))));
+};
 
 async function appleSecret(env) {
   const pem = env.APPLE_PRIVATE_KEY.replace(/-----[^-]+-----/g, "").replace(/\s+/g, "");
@@ -43,22 +48,26 @@ async function appleSecret(env) {
 const providers = {
   google: {
     ready: (env) => env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET,
-    authorize: (env, state, redirect) => "https://accounts.google.com/o/oauth2/v2/auth?" + new URLSearchParams({
+    authorize: (env, state, redirect, { challenge, nonce }) => "https://accounts.google.com/o/oauth2/v2/auth?" + new URLSearchParams({
       client_id: env.GOOGLE_CLIENT_ID, redirect_uri: redirect, response_type: "code", scope: "openid email",
-      state, prompt: "select_account",
+      state, nonce, code_challenge: challenge, code_challenge_method: "S256", prompt: "select_account",
     }),
-    token: async (env, code, redirect) => fetch("https://oauth2.googleapis.com/token", {
+    token: async (env, code, redirect, verifier) => fetch("https://oauth2.googleapis.com/token", {
       method: "POST", headers: { "content-type": "application/x-www-form-urlencoded" },
-      body: new URLSearchParams({ code, client_id: env.GOOGLE_CLIENT_ID, client_secret: env.GOOGLE_CLIENT_SECRET, redirect_uri: redirect, grant_type: "authorization_code" }),
+      body: new URLSearchParams({
+        code, client_id: env.GOOGLE_CLIENT_ID, client_secret: env.GOOGLE_CLIENT_SECRET,
+        redirect_uri: redirect, grant_type: "authorization_code",
+        ...(verifier ? { code_verifier: verifier } : {}),
+      }),
     }),
     clientId: (env) => env.GOOGLE_CLIENT_ID,
     issuers: ["https://accounts.google.com", "accounts.google.com"],
   },
   apple: {
     ready: (env) => env.APPLE_SERVICES_ID && env.APPLE_TEAM_ID && env.APPLE_KEY_ID && env.APPLE_PRIVATE_KEY,
-    authorize: (env, state, redirect) => "https://appleid.apple.com/auth/authorize?" + new URLSearchParams({
+    authorize: (env, state, redirect, { nonce }) => "https://appleid.apple.com/auth/authorize?" + new URLSearchParams({
       client_id: env.APPLE_SERVICES_ID, redirect_uri: redirect, response_type: "code", scope: "email",
-      response_mode: "form_post", state,
+      response_mode: "form_post", state, nonce,
     }),
     token: async (env, code, redirect) => fetch("https://appleid.apple.com/auth/token", {
       method: "POST", headers: { "content-type": "application/x-www-form-urlencoded" },
@@ -97,8 +106,11 @@ export async function auth(request, env, url, { home, games, polar, org }) {
     const p = Object.hasOwn(providers, name) ? providers[name] : null;
     if (!p || !STATE.test(state)) return page("That sign-in link is broken", "Start again from Soju.");
     if (!p.ready(env)) return page("This sign-in is not available yet", "Please use the other sign-in button or your license key.");
-    await env.AUTH.put("s:" + state, JSON.stringify({ status: "pending", provider: name }), { expirationTtl: TTL });
-    return Response.redirect(p.authorize(env, state, `https://${home}/auth/callback/${name}`), 302);
+    const verifier = b64url(crypto.getRandomValues(new Uint8Array(32)));
+    const nonce = b64url(crypto.getRandomValues(new Uint8Array(24)));
+    const challenge = await sha256b64url(verifier);
+    await env.AUTH.put("s:" + state, JSON.stringify({ status: "pending", provider: name, verifier, nonce }), { expirationTtl: TTL });
+    return Response.redirect(p.authorize(env, state, `https://${home}/auth/callback/${name}`, { challenge, nonce }), 302);
   }
 
   const cb = url.pathname.match(/^\/auth\/callback\/(apple|google)$/);
@@ -121,11 +133,14 @@ export async function auth(request, env, url, { home, games, polar, org }) {
       return page(title, text);
     };
     if (!code) return fail("Sign-in was cancelled", "You can close this tab.", "Sign-in was cancelled.");
-    const res = await p.token(env, code, `https://${home}/auth/callback/${name}`);
+    const res = await p.token(env, code, `https://${home}/auth/callback/${name}`, saved.verifier);
     if (!res.ok) return fail("Sign-in didn't work", "Close this tab and try again from Soju.", "The sign-in could not be confirmed.");
     const token = await res.json();
     let c;
     try { c = claims(token.id_token); } catch { return fail("Sign-in didn't work", "Close this tab and try again from Soju.", "The sign-in could not be confirmed."); }
+    if (saved.nonce && !safeEqual(c.nonce, saved.nonce)) {
+      return fail("Sign-in didn't work", "Close this tab and try again from Soju.", "The sign-in could not be confirmed.");
+    }
     const verified = c.email_verified === true || c.email_verified === "true";
     if (c.aud !== p.clientId(env) || !p.issuers.includes(c.iss) || !c.email || !verified || !(typeof c.exp === "number" && c.exp * 1000 > Date.now())) {
       return fail("Sign-in didn't work", "Close this tab and try again from Soju.", "That account has no confirmed email.");

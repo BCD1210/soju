@@ -1,5 +1,6 @@
 import SwiftUI
 import AppKit
+import Security
 
 /// Didim Labs games sold through Polar and installed natively (scripts/didim_games.py).
 /// The catalog comes from didimlabs.com/store/catalog.json, with the copy shipped in the app as fallback.
@@ -655,10 +656,22 @@ struct StoreView: View {
             guard let game = item["game"] as? String, let key = item["key"] as? String,
                   game.range(of: "^[a-z0-9][a-z0-9-]{0,63}$", options: .regularExpression) != nil,
                   key.range(of: "^[A-Za-z0-9-]{8,100}$", options: .regularExpression) != nil else { continue }
-            let save = Process()
-            save.executableURL = URL(fileURLWithPath: "/usr/bin/security")
-            save.arguments = ["add-generic-password", "-U", "-s", Self.keychainService, "-a", game, "-l", "Soju: " + game, "-w", key]
-            if (try? save.run()) != nil { save.waitUntilExit(); if save.terminationStatus == 0 { found.append(game) } }
+            let query: [String: Any] = [
+                kSecClass as String: kSecClassGenericPassword,
+                kSecAttrService as String: Self.keychainService,
+                kSecAttrAccount as String: game,
+            ]
+            let attrs: [String: Any] = [
+                kSecAttrLabel as String: "Soju: " + game,
+                kSecValueData as String: Data(key.utf8),
+            ]
+            var status = SecItemUpdate(query as CFDictionary, attrs as CFDictionary)
+            if status == errSecItemNotFound {
+                var item = query
+                for (k, v) in attrs { item[k] = v }
+                status = SecItemAdd(item as CFDictionary, nil)
+            }
+            if status == errSecSuccess { found.append(game) }
         }
         // The feed's token comes once, with this answer (site-worker/feed.js).
         if let token = body["token"] as? String { FeedToken.save(token) }

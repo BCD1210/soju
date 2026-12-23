@@ -181,7 +181,7 @@ test("photos: small JPEGs sent before the post, shown only with a post that is s
   assert.equal((await get(i1.image, "full", "")).status, 404); assert.equal((await get(i1.image, "full", i2.k)).status, 404); assert.notEqual(i1.k, i2.k);
   assert.deepEqual((await call(env, "GET", "/thread?id=" + p.id, tok["d@x.com"])).post.images.map((x) => x.id), [i1.image, i2.image]);
   const full = await get(i1.image, "full"), thumb = await get(i1.image, "thumb");
-  assert.equal(full.status, 200); assert.equal(full.headers.get("content-type"), "image/jpeg"); assert.match(full.headers.get("cache-control"), /immutable/);
+  assert.equal(full.status, 200); assert.equal(full.headers.get("content-type"), "image/jpeg"); assert.match(full.headers.get("cache-control"), /^private, max-age=3600$/);
   assert.equal((await full.arrayBuffer()).byteLength, 5006); assert.equal((await thumb.arrayBuffer()).byteLength, 906);
   // Hidden with its post, gone with its post.
   await call(env, "POST", "/report", tok["op@didimlabs.com"], { post: p.id });

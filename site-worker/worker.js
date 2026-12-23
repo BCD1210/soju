@@ -120,8 +120,23 @@ async function startCheckout(request, env) {
   return json({ id: checkout.id, url: checkout.url });
 }
 
-async function checkoutStatus(env, checkoutId) {
+let checkoutPollMinute = 0, checkoutPollPerIp = new Map();
+const CHECKOUT_CLAIM_WINDOW_MS = 15 * 60 * 1000;
+
+async function checkoutStatus(request, env, checkoutId) {
   if (!env.POLAR_TOKEN) return json({ error: "The store is not configured yet." }, 503);
+  const minute = Math.floor(Date.now() / 60000);
+  if (minute !== checkoutPollMinute) { checkoutPollMinute = minute; checkoutPollPerIp = new Map(); }
+  const ip = request.headers.get("cf-connecting-ip") || "";
+  const seen = (checkoutPollPerIp.get(ip) || 0) + 1;
+  checkoutPollPerIp.set(ip, seen);
+  if (seen > 20) return json({ error: "Too many status checks right now. Try again in a minute." }, 429);
+  if (env.AUTH) {
+    const claimed = await env.AUTH.get("c:" + checkoutId, "json");
+    if (claimed && typeof claimed.at === "number" && Date.now() - claimed.at > CHECKOUT_CLAIM_WINDOW_MS) {
+      return json({ status: "claimed" });
+    }
+  }
   const res = await polar(env, "/checkouts/" + checkoutId);
   if (res.status === 404 || res.status === 422) return json({ error: "Unknown checkout." }, 404);
   if (!res.ok) return json({ error: "The store could not check the payment." }, 502);
@@ -140,7 +155,13 @@ async function checkoutStatus(env, checkoutId) {
     if (!list.ok) return json({ error: "The store could not find the license key yet." }, 502);
     const body = await list.json();
     const found = (body.items || []).find((k) => k.customer_id === checkout.customer_id && k.status === "granted");
-    if (found) return json({ status: "ready", game: gameId, key: found.key });
+    if (found) {
+      if (env.AUTH) {
+        const prev = await env.AUTH.get("c:" + checkoutId, "json");
+        if (!prev) await env.AUTH.put("c:" + checkoutId, JSON.stringify({ at: Date.now() }), { expirationTtl: 30 * 86400 });
+      }
+      return json({ status: "ready", game: gameId, key: found.key });
+    }
     if (page >= ((body.pagination && body.pagination.max_page) || 1)) break;
   }
   return json({ status: "processing" });
@@ -148,12 +169,14 @@ async function checkoutStatus(env, checkoutId) {
 
 const clean = (v, max) => String(v ?? "").replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g, "").trim().slice(0, max);
 const b64 = (text) => btoa(String.fromCharCode(...new TextEncoder().encode(text)));
-let lastMinute = 0, sentThisMinute = 0;
+let lastMinute = 0, sentThisMinute = 0, inquiryPerIp = new Map();
 
 async function inquiry(request, env) {
   if (request.method !== "POST") return json({ error: "Use POST." }, 405);
   const site = request.headers.get("sec-fetch-site");
   if (site && site !== "same-origin") return json({ error: "Forbidden." }, 403);
+  const origin = request.headers.get("origin");
+  if (origin && origin !== "https://" + HOME) return json({ error: "Forbidden." }, 403);
   if (!env.MAILER || !env.SPONSOR_TO) return json({ error: "Please email hello@didimlabs.com." }, 503);
   if (Number(request.headers.get("content-length") || 0) > 32 * 1024) return json({ error: "Too large." }, 413);
   let form;
@@ -167,8 +190,11 @@ async function inquiry(request, env) {
     return json({ error: "Fill in your name, a valid email and a message." }, 400);
   }
   const minute = Math.floor(Date.now() / 60000);
-  if (minute !== lastMinute) { lastMinute = minute; sentThisMinute = 0; }
-  if (++sentThisMinute > 5) return json({ error: "Too many messages right now. Please email hello@didimlabs.com." }, 429);
+  if (minute !== lastMinute) { lastMinute = minute; sentThisMinute = 0; inquiryPerIp = new Map(); }
+  const ip = request.headers.get("cf-connecting-ip") || "";
+  const ipCount = (inquiryPerIp.get(ip) || 0) + 1;
+  inquiryPerIp.set(ip, ipCount);
+  if (ipCount > 2 || ++sentThisMinute > 5) return json({ error: "Too many messages right now. Please email hello@didimlabs.com." }, 429);
   const subject = `Soju sponsor inquiry: ${company || name}`;
   const body = [`Name: ${name}`, `Email: ${email}`, `Company: ${company || "-"}`, "", message].join("\n");
   const raw = [
@@ -207,7 +233,7 @@ export default {
     if (url.pathname.startsWith("/auth/")) return auth(request, env, url, { home: HOME, games: GAMES, polar, org: ORG });
     if (url.pathname === "/api/didim/checkout") return startCheckout(request, env);
     const checkoutPath = url.pathname.match(/^\/api\/didim\/checkout\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/);
-    if (checkoutPath) return request.method === "GET" ? checkoutStatus(env, checkoutPath[1]) : json({ error: "Use GET." }, 405);
+    if (checkoutPath) return request.method === "GET" ? checkoutStatus(request, env, checkoutPath[1]) : json({ error: "Use GET." }, 405);
     if (url.pathname === "/api/sponsor/inquiry") return inquiry(request, env);
     if (request.method !== "GET" && request.method !== "HEAD") return new Response("Method Not Allowed", { status: 405 });
     const upstream = new URL("https://bcd1210.github.io/soju" + url.pathname + url.search);
@@ -216,7 +242,7 @@ export default {
     }
     const res = await fetch(upstream, { method: request.method, headers: { "User-Agent": "soju-site" }, cf: { cacheTtlByStatus: { "200-299": 300, "300-599": 0 } } });
     const headers = new Headers(res.headers);
-    headers.delete("content-security-policy");
+    headers.set("content-security-policy", "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; media-src 'self'; font-src 'self'; connect-src 'self'; frame-ancestors 'self'; object-src 'none'; base-uri 'self'");
     headers.set("x-content-type-options", "nosniff");
     headers.set("x-frame-options", "SAMEORIGIN");
     headers.set("referrer-policy", "strict-origin-when-cross-origin");

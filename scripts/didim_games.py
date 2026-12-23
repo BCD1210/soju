@@ -21,6 +21,7 @@ ID = re.compile(r'[a-z0-9][a-z0-9-]{0,63}')
 STORE = os.environ.get('SOJU_DIDIM_STORE', 'https://didimlabs.com')
 KEYCHAIN_SERVICE = 'Soju Didim Labs license'
 KEY = re.compile(r'[A-Za-z0-9-]{8,100}')
+TEAM_ID = 'SPKW5D5A3P'
 MAX_MANIFEST = 64 * 1024
 
 
@@ -81,13 +82,21 @@ def install(archive, expect=None):
         item = read_manifest(app)
         if expect and item['id'] != expect:
             raise ValueError('The download is a different game than the one bought.')
-        # Downloads carry quarantine; the bundle is checked before it is trusted.
-        subprocess.run(['/usr/bin/xattr', '-dr', 'com.apple.quarantine', str(app)], check=False,
-                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        # Verify signature, Developer ID team, and notarization before trusting or clearing quarantine.
         check = subprocess.run(['/usr/bin/codesign', '--verify', '--deep', '--strict', str(app)],
                                capture_output=True, text=True)
         if check.returncode != 0:
             raise ValueError('The game signature is invalid or damaged: ' + check.stderr.strip()[:300])
+        if os.environ.get('SOJU_DIDIM_ALLOW_ADHOC') != '1':
+            info = subprocess.run(['/usr/bin/codesign', '-dv', str(app)], capture_output=True, text=True)
+            if ('\nTeamIdentifier=' + TEAM_ID + '\n') not in ('\n' + info.stderr + '\n'):
+                raise ValueError('The game is not signed by Didim Labs.')
+            gate = subprocess.run(['/usr/sbin/spctl', '-a', '-t', 'exec', str(app)],
+                                  capture_output=True, text=True)
+            if gate.returncode != 0:
+                raise ValueError('The game is not notarized by Apple.')
+        subprocess.run(['/usr/bin/xattr', '-dr', 'com.apple.quarantine', str(app)], check=False,
+                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         dest = target_root / item['id']
         old = target_root / ('.old-' + item['id'])
         if old.exists(): shutil.rmtree(old)
@@ -128,9 +137,9 @@ def saved_key(uid):
 
 
 def save_key(uid, key):
-    # Stored in the login keychain so a reinstall or update needs no key; never written to logs or files.
-    subprocess.run(['/usr/bin/security', 'add-generic-password', '-U', '-s', KEYCHAIN_SERVICE, '-a', uid,
-                    '-l', 'Soju: ' + uid, '-w', key], check=True, capture_output=True)
+    # Stored in the login keychain via stdin so the key never appears in process argv.
+    cmd = f'add-generic-password -U -s "{KEYCHAIN_SERVICE}" -a "{uid}" -l "Soju: {uid}" -w "{key}"\n'
+    subprocess.run(['/usr/bin/security', '-i'], input=cmd, text=True, check=True, capture_output=True)
 
 
 def fetch_json(url, body):

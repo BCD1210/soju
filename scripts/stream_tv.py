@@ -55,8 +55,8 @@ def password(create=False):
     if not create:
         return ''
     value = secrets.token_urlsafe(18)
-    subprocess.run(['/usr/bin/security', 'add-generic-password', '-U', '-s', KEYCHAIN, '-a', 'soju',
-                    '-l', 'Soju: Sunshine settings', '-w', value], check=True, capture_output=True)
+    cmd = f'add-generic-password -U -s "{KEYCHAIN}" -a soju -l "Soju: Sunshine settings" -w "{value}"\n'
+    subprocess.run(['/usr/bin/security', '-i'], input=cmd, text=True, check=True, capture_output=True)
     return value
 
 
@@ -99,6 +99,10 @@ def install():
                        check=True, capture_output=True)
         try:
             source = mount / 'Sunshine.app'
+            verify = subprocess.run(['/usr/bin/codesign', '--verify', '--deep', '--strict', str(source)],
+                                    capture_output=True, text=True)
+            if verify.returncode != 0:
+                raise ValueError('Sunshine signature failed verification.')
             sign = subprocess.run(['/usr/bin/codesign', '-dv', '--verbose=2', str(source)], capture_output=True, text=True)
             if 'TeamIdentifier=' + TEAM_ID not in sign.stderr:
                 raise ValueError('Sunshine is not signed by LizardByte.')

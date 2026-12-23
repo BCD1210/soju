@@ -43,7 +43,7 @@ class DidimGames(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory(); self.dir = Path(self.tmp.name)
         self.base = self.dir / 'base'
-        self.env = dict(os.environ, SOJU_BASE=str(self.base))
+        self.env = dict(os.environ, SOJU_BASE=str(self.base), SOJU_DIDIM_ALLOW_ADHOC='1')
 
     def tearDown(self):
         self.tmp.cleanup()
@@ -77,6 +77,15 @@ class DidimGames(unittest.TestCase):
         self.assertIn('signature', result.stderr)
         self.assertEqual(list((self.base / 'didim-games').glob('test-game')), [])
 
+    def test_adhoc_signed_game_is_rejected_by_default(self):
+        strict_env = dict(os.environ, SOJU_BASE=str(self.base))
+        strict_env.pop('SOJU_DIDIM_ALLOW_ADHOC', None)
+        result = subprocess.run([sys.executable, str(SCRIPT), 'install', str(make_zip(self.dir, GOOD))],
+                                env=strict_env, capture_output=True, text=True)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn('not signed by Didim Labs', result.stderr)
+        self.assertEqual(list((self.base / 'didim-games').glob('test-game')), [])
+
     def test_bad_manifests_are_rejected(self):
         for manifest in [None, dict(GOOD, schema=2), dict(GOOD, id='../x'), dict(GOOD, cover='../x.png'), dict(GOOD, title='')]:
             with self.subTest(manifest=manifest):
@@ -94,7 +103,7 @@ class DidimStore(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory(); self.dir = Path(self.tmp.name)
         self.base = self.dir / 'base'
-        self.env = dict(os.environ, SOJU_BASE=str(self.base))
+        self.env = dict(os.environ, SOJU_BASE=str(self.base), SOJU_DIDIM_ALLOW_ADHOC='1')
         self.addCleanup(self.tmp.cleanup)
 
     def run_activate(self, key, store='http://127.0.0.1:9'):
@@ -151,6 +160,7 @@ class DidimStore(unittest.TestCase):
         spec = importlib.util.spec_from_file_location('didim_games', SCRIPT)
         module = importlib.util.module_from_spec(spec); spec.loader.exec_module(module)
         old = os.environ.get('SOJU_BASE'); os.environ['SOJU_BASE'] = str(self.base)
+        old_adhoc = os.environ.get('SOJU_DIDIM_ALLOW_ADHOC'); os.environ['SOJU_DIDIM_ALLOW_ADHOC'] = '1'
         try:
             with self.assertRaises(ValueError):
                 module.download_install('d.zip', len(data), '0' * 64, archive.as_uri(), expect='test-game-demo')
@@ -160,6 +170,8 @@ class DidimStore(unittest.TestCase):
         finally:
             if old is None: os.environ.pop('SOJU_BASE', None)
             else: os.environ['SOJU_BASE'] = old
+            if old_adhoc is None: os.environ.pop('SOJU_DIDIM_ALLOW_ADHOC', None)
+            else: os.environ['SOJU_DIDIM_ALLOW_ADHOC'] = old_adhoc
 
     def test_catalog_copies_match_and_are_valid(self):
         bundled = json.loads((ROOT / 'resources/didim-store.json').read_text())

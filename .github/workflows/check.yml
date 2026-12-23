@@ -18,6 +18,7 @@ jobs:
           node --test tests/test_steam_login.cjs
           node --test tests/test_stats_worker.mjs
           node --test tests/test_feed_worker.mjs
+          node --test tests/test_worker_security.mjs
       - name: Released files still resolve, Homebrew installs the newest release
         env:
           GITHUB_TOKEN: ${{ github.token }}
