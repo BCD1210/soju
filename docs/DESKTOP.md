@@ -1,6 +1,6 @@
 # Soju for Mac
 
-[Download v1.14.72](https://github.com/BCD1210/soju/releases/download/v1.14.72/Soju-1.14.72-macos-arm64.zip)
+[Download v1.14.73](https://github.com/BCD1210/soju/releases/download/v1.14.73/Soju-1.14.73-macos-arm64.zip)
 
 1. Unzip and move **Soju.app** into Applications or ~/Applications.
 2. Open **Platforms** to install or open Battle.net, Steam, Epic Games or GOG GALAXY.
