@@ -78,6 +78,8 @@ Usage:
   soju steam-kill     Stop everything in the Steam bottle
   soju steam-gptk on|off|status
                      Run Steam and its games on Apple GPTK (D3D12 games, Overwatch and Diablo II on Steam); sign in once
+  soju steam-overlay on|off|status
+                     Enable Steam's in-game overlay (Shift+Tab, TF2 Mann Co. Store); restart Steam after changing
 
   soju gptk           Install Apple's GPTK payload into the engine (downloads it; a mounted dmg is used if present)
   soju fps on|off     Show frame rate and frame time in games (Apple's Metal HUD), from the next launch
@@ -123,6 +125,14 @@ case "${1:-}" in
     printf '{"market":"%s"}' "$market" | exec python3 "$ROOT/scripts/library-service.py" sync xbox ;;
   steam-games)    shift; exec bash "$ROOT/scripts/setup-steam-games.sh" "$@" ;;
   steam-gptk)     shift; exec bash "$ROOT/scripts/steam-gptk.sh" "$@" ;;
+  steam-overlay)
+    f="${SOJU_BASE:-$HOME/.battlenet-macos}/steam-overlay"
+    case "${2:-status}" in
+      on)  mkdir -p "$(dirname "$f")" && : > "$f" && echo "Steam Overlay on: run 'soju steam-kill' and restart Steam for it to take effect" ;;
+      off) rm -f "$f" && echo "Steam Overlay off: run 'soju steam-kill' and restart Steam for it to take effect" ;;
+      status) [ -f "$f" ] && echo on || echo off ;;
+      *) echo "usage: soju steam-overlay on|off|status" >&2; exit 64 ;;
+    esac ;;
   gptk)           shift
     # A path or a mounted dmg is used as it is; otherwise Soju downloads the payload.
     if [ "${1:-}" = "--download" ]; then exec python3 "$ROOT/scripts/fetch-gptk.py"; fi

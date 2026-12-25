@@ -138,6 +138,22 @@ class SteamGPTKTests(unittest.TestCase):
         for swapped in ('d3d11.dll', 'dxgi.dll', 'dxmt'):
             self.assertNotIn(swapped, text.split('cp -Rc', 1)[1])
 
+    def test_steam_overlay_toggle(self):
+        env = dict(os.environ, SOJU_BASE=str(self.base))
+        soju = lambda *a: subprocess.run(['bash', str(ROOT / 'scripts/soju'), 'steam-overlay', *a],
+                                         env=env, capture_output=True, text=True)
+        self.assertEqual(soju('status').stdout.strip(), 'off')
+        self.assertEqual(soju('on').returncode, 0)
+        self.assertTrue((self.base / 'steam-overlay').is_file())
+        self.assertEqual(soju('status').stdout.strip(), 'on')
+        self.assertEqual(soju('off').returncode, 0)
+        self.assertFalse((self.base / 'steam-overlay').exists())
+        self.assertEqual(soju('status').stdout.strip(), 'off')
+        text = (ROOT / 'scripts/play.sh').read_text()
+        self.assertIn('SOJU_STEAM_OVERLAY', text)
+        self.assertIn('steam-overlay', text)
+        self.assertEqual(text.count('${STEAM_OVERLAY_OVERRIDE}'), 2)
+
 
 if __name__ == '__main__':
     unittest.main()

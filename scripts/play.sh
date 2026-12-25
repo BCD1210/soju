@@ -466,6 +466,14 @@ case "$MODE" in
       export SOJU_STEAM_SHOW="/bin/bash"$'\x1f'"${BASH_SOURCE[0]}"$'\x1f'"steam"$'\x1f'"steam://open/main"
       export SOJU_STEAM_RESEND="/bin/bash"$'\x1f'"${BASH_SOURCE[0]}"$'\x1f'"steam"$'\x1f'"steam://rungameid/$STEAM_APP"
     fi
+    # Steam's in-game overlay (gameoverlayrenderer*.dll) is disabled by default
+    # because it can crash or steal keyboard focus under Wine. Opt in for games
+    # that require it (such as TF2's Mann Co. Store, #304) with `soju steam-overlay on`
+    # or SOJU_STEAM_OVERLAY=1, then restart Steam (`soju steam-kill`).
+    STEAM_OVERLAY_OVERRIDE=";gameoverlayrenderer,gameoverlayrenderer64=d"
+    if [[ "${SOJU_STEAM_OVERLAY:-0}" == 1 || -f "${SOJU_BASE:-$HOME/.battlenet-macos}/steam-overlay" ]]; then
+      STEAM_OVERLAY_OVERRIDE=""
+    fi
     if [ "${SOJU_STEAM_GPTK:-0}" = 1 ]; then
       # Steam with Apple GPTK: the CX engine plus the cross-process winemac
       # (scripts/steam-gptk-engine.sh). Same wrapper and flags as below; games
@@ -511,7 +519,7 @@ case "$MODE" in
         python3 "$(dirname "${BASH_SOURCE[0]}")/steam-profiles.py" options || true
       # NW.js games (RPG Maker MV/MZ) need --in-process-gpu here too; Steam restores package.json on updates.
       python3 "$(dirname "${BASH_SOURCE[0]}")/steam-profiles.py" nwjs || true
-      export WINEDLLOVERRIDES="winemenubuilder.exe=;bcrypt=b;ncrypt=b;gameoverlayrenderer,gameoverlayrenderer64=d"
+      export WINEDLLOVERRIDES="winemenubuilder.exe=;bcrypt=b;ncrypt=b${STEAM_OVERLAY_OVERRIDE}"
       "$ENGINE/bin/wine" reg delete 'HKCU\Software\Microsoft\Windows\CurrentVersion\Run' /v Steam /f >/dev/null 2>&1 || true
       # GoldSrc OpenGL setting (#153), once per bottle; the Wine 11 bottle gets it from setup-steam-games.sh.
       if [ ! -f "$WINEPREFIX/.soju-gl-defaults" ]; then
@@ -670,7 +678,7 @@ case "$MODE" in
     pgrep -f "soju-reaper.sh $WINEPREFIX" >/dev/null 2>&1 || \
       { [ -x "$REAPER" ] && ( "$REAPER" "$WINEPREFIX" "$WINESTABLE_SERVER" steam >/dev/null 2>&1 & ); }
     STEAM_RUN=("${STEAM_ENV[@]}" 
-      WINEDLLOVERRIDES="bcrypt=b;ncrypt=b;gameoverlayrenderer,gameoverlayrenderer64=d" 
+      WINEDLLOVERRIDES="bcrypt=b;ncrypt=b${STEAM_OVERLAY_OVERRIDE}" 
       WINE_NO_DOCK_ICON="steam.exe;steamservice.exe" 
       WINE_DOCK_REOPEN_CMD="'$WINESTABLE' 'C:\\Program Files (x86)\\Steam\\steam.exe' steam://open/main" 
       "$WINESTABLE" "${STEAM_CMD[@]}")
