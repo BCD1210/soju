@@ -37,7 +37,14 @@ def fetch(url, method="GET", token=True):
     key = os.environ.get("GITHUB_TOKEN")
     if token and key and url.startswith("https://api.github.com/"):
         request.add_header("Authorization", "Bearer " + key)
-    return urllib.request.urlopen(request, timeout=30)
+    for attempt in range(4):
+        try:
+            return urllib.request.urlopen(request, timeout=30)
+        except urllib.error.HTTPError as err:
+            if err.code in (502, 503, 504) and attempt < 3:
+                time.sleep(attempt + 1)
+                continue
+            raise
 
 
 def engine_urls(script_text):
