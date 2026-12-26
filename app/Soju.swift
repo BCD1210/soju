@@ -245,16 +245,28 @@ struct SojuLogo: View {
 
     init() { refresh(); refreshLibrary() }
 
-    /// The engine this app's scripts pin (ENGINE_TAG in scripts/update.sh) and the one installed.
+    /// The engine and Steam support packages this app's scripts pin vs. the ones installed.
     private func engineBehind() -> Bool {
-        guard let script = try? String(contentsOf: root.appendingPathComponent("scripts/update.sh"), encoding: .utf8),
-              let line = script.split(separator: "\n").first(where: { $0.hasPrefix("ENGINE_TAG=") }) else { return false }
-        let want = line.dropFirst("ENGINE_TAG=".count).trimmingCharacters(in: CharacterSet(charactersIn: "\" "))
-        let engine = base.appendingPathComponent("cx26-engine")
-        guard FileManager.default.fileExists(atPath: engine.appendingPathComponent("bin/wine").path) else { return false }
-        let have = (try? String(contentsOf: engine.appendingPathComponent(".soju-engine-release"), encoding: .utf8))?
-            .trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-        return !want.isEmpty && have != want
+        if let script = try? String(contentsOf: root.appendingPathComponent("scripts/update.sh"), encoding: .utf8),
+           let line = script.split(separator: "\n").first(where: { $0.hasPrefix("ENGINE_TAG=") }) {
+            let want = line.dropFirst("ENGINE_TAG=".count).trimmingCharacters(in: CharacterSet(charactersIn: "\" "))
+            let engine = base.appendingPathComponent("cx26-engine")
+            if FileManager.default.fileExists(atPath: engine.appendingPathComponent("bin/wine").path) {
+                let have = (try? String(contentsOf: engine.appendingPathComponent(".soju-engine-release"), encoding: .utf8))?
+                    .trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+                if !want.isEmpty && have != want { return true }
+            }
+        }
+        let steamExe = base.appendingPathComponent("steam-bottle/drive_c/Program Files (x86)/Steam/steam.exe")
+        if FileManager.default.fileExists(atPath: steamExe.path),
+           let data = try? Data(contentsOf: root.appendingPathComponent("resources/steam-support.json")),
+           let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+           let want = obj["version"] as? String, !want.isEmpty {
+            let have = (try? String(contentsOf: base.appendingPathComponent("steam-support/prebuilt/.soju-support-version"), encoding: .utf8))?
+                .trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+            if have != want { return true }
+        }
+        return false
     }
     private var componentTimer: Timer?
 
