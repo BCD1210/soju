@@ -192,6 +192,17 @@ struct SojuLogo: View {
             } else { try? FileManager.default.removeItem(at: file) }
         }
     }
+    /// Steam's in-game overlay (Shift+Tab, TF2 Mann Co. Store); play.sh reads the file at launch.
+    @Published var steamOverlay = FileManager.default.fileExists(atPath: FileManager.default.homeDirectoryForCurrentUser
+        .appendingPathComponent(".battlenet-macos/steam-overlay").path) {
+        didSet {
+            let file = base.appendingPathComponent("steam-overlay")
+            if steamOverlay {
+                try? FileManager.default.createDirectory(at: base, withIntermediateDirectories: true)
+                FileManager.default.createFile(atPath: file.path, contents: nil)
+            } else { try? FileManager.default.removeItem(at: file) }
+        }
+    }
     /// Anonymous play counts for didimlabs.com (scripts/play-stats.py); on unless the stats-off file exists.
     @Published var shareStats = !FileManager.default.fileExists(atPath: FileManager.default.homeDirectoryForCurrentUser
         .appendingPathComponent(".battlenet-macos/stats-off").path) {
@@ -268,6 +279,8 @@ struct SojuLogo: View {
     func refresh() {
         steamGPTK = FileManager.default.fileExists(atPath: base.appendingPathComponent("steam-gptk").path)
             && FileManager.default.fileExists(atPath: steamGPTKClient.path)
+        let overlayOn = FileManager.default.fileExists(atPath: base.appendingPathComponent("steam-overlay").path)
+        if steamOverlay != overlayOn { steamOverlay = overlayOn }
         clients = Dictionary(uniqueKeysWithValues: Launcher.installable.compactMap { launcher in
             let file = launcher == .steam && steamGPTK ? steamGPTKClient : launcher.installedClient(in: base)
             return file.map { (launcher, $0) }

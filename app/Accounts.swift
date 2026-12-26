@@ -546,12 +546,18 @@ struct AccountsView: View {
     }
 
     private var steamMode: some View {
-        // Steam games that need Apple's toolkit (D3D12, Blizzard games sold on Steam): scripts/steam-gptk.sh
-        Toggle("DirectX 12 mode (Apple GPTK)", isOn: Binding(
-            get: { model.steamGPTK },
-            set: { on in task(.steam, ["steam-gptk", on ? "on" : "off"], on ? "Switching Steam to DirectX 12 mode…" : "Switching Steam back…") }))
-            .toggleStyle(.checkbox).font(.system(size: 13)).disabled(model.busy)
-            .help("Runs Steam and its games with Apple's Game Porting Toolkit, which DirectX 12 games, Overwatch and Diablo II: Resurrected need. It turns on by itself when you press Play on such a game. Steam asks you to sign in once the first time.")
+        VStack(alignment: .leading, spacing: 6) {
+            // Steam games that need Apple's toolkit (D3D12, Blizzard games sold on Steam): scripts/steam-gptk.sh
+            Toggle("DirectX 12 mode (Apple GPTK)", isOn: Binding(
+                get: { model.steamGPTK },
+                set: { on in task(.steam, ["steam-gptk", on ? "on" : "off"], on ? "Switching Steam to DirectX 12 mode…" : "Switching Steam back…") }))
+                .toggleStyle(.checkbox).font(.system(size: 13)).disabled(model.busy)
+                .help("Runs Steam and its games with Apple's Game Porting Toolkit, which DirectX 12 games, Overwatch and Diablo II: Resurrected need. It turns on by itself when you press Play on such a game. Steam asks you to sign in once the first time.")
+            // Steam's in-game overlay (Shift+Tab, TF2 Mann Co. Store): scripts/play.sh reads ~/.battlenet-macos/steam-overlay
+            Toggle("Enable Steam Overlay (Shift+Tab, in-game store)", isOn: $model.steamOverlay)
+                .toggleStyle(.checkbox).font(.system(size: 13)).disabled(model.busy)
+                .help("Enables Steam's in-game overlay for Shift+Tab and in-game purchases such as the Team Fortress 2 Mann Co. Store. Quit and reopen Steam after changing.")
+        }
     }
 
     private var xboxSettings: some View {

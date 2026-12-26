@@ -119,6 +119,10 @@ struct GameSettingsSection: View {
                 Toggle("Show FPS while playing (applies to every game)", isOn: $model.fpsHUD)
                     .toggleStyle(.checkbox).font(.system(size: 13))
             }
+            if game.platform == .steam {
+                Toggle("Enable Steam Overlay (Shift+Tab, in-game store; restart Steam)", isOn: $model.steamOverlay)
+                    .toggleStyle(.checkbox).font(.system(size: 13))
+            }
             if game.platform == .battlenet, let storage {
                 HStack(spacing: 10) {
                     Label(storage.moved ? "Files are on " + storage.volume : "Files are on this Mac",
