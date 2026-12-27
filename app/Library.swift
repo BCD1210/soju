@@ -579,7 +579,7 @@ struct LibraryView: View {
         }
             .contextMenu {
                 Button("Show details") { selected = game }
-                Button("Show in Finder") { NSWorkspace.shared.selectFile(nil, inFileViewerRootedAtPath: game.installPath) }.disabled(!game.isInstalled || game.isOnUnpluggedDrive)
+                Button("Show in Finder") { revealInstallPath(game.installPath) }.disabled(!game.isInstalled || game.isOnUnpluggedDrive)
                 if game.platform.opensAWindow {
                     Button("Open " + game.platform.title) { model.launch(game.platform) }.disabled(!model.canOpen(game.platform))
                 }
@@ -693,7 +693,7 @@ struct LibraryView: View {
             }
             if model.busy { BusyBanner(compact: true) }
             HStack {
-                Button("Show files") { NSWorkspace.shared.selectFile(nil, inFileViewerRootedAtPath: game.installPath) }.disabled(!game.isInstalled || game.isOnUnpluggedDrive)
+                Button("Show files") { revealInstallPath(game.installPath) }.disabled(!game.isInstalled || game.isOnUnpluggedDrive)
                 Button("Diagnose") { diagnose(game) }.disabled(model.busy)
                 if game.platform.opensAWindow {
                     Button("Open " + game.platform.title) { model.launch(game.platform) }.disabled(!model.canOpen(game.platform))
@@ -864,5 +864,15 @@ struct BusyBanner: View {
             .background(green.opacity(0.09), in: RoundedRectangle(cornerRadius: 12))
             .overlay(RoundedRectangle(cornerRadius: 12).stroke(green.opacity(0.25), lineWidth: 1))
             .accessibilityElement(children: .combine)
+    }
+}
+
+/// Reveal a game's install folder in Finder or a user-configured NSFileViewer (#309).
+private func revealInstallPath(_ path: String) {
+    let viewer = UserDefaults.standard.string(forKey: "NSFileViewer")
+    if let viewer, !viewer.isEmpty, viewer != "com.apple.finder" {
+        NSWorkspace.shared.selectFile(path, inFileViewerRootedAtPath: "")
+    } else {
+        NSWorkspace.shared.selectFile(nil, inFileViewerRootedAtPath: path)
     }
 }
