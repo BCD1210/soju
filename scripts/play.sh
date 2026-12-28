@@ -14,6 +14,7 @@
 #  3) Never put Apple-protected binaries (nohup/arch, ...) in the launch chain:
 #     macOS strips DYLD_* when exec'ing them.
 set -euo pipefail
+unset WINELOADER WINELOADERNOEXEC
 
 ENGINE="${ENGINE:-${SOJU_BASE:-$HOME/.battlenet-macos}/cx26-engine}"
 MODE="${1:-battlenet}"

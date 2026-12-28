@@ -22,6 +22,7 @@ SRC="${SOJU_CX_ENGINE:-$BASE/cx26-engine}"
 DEST="${SOJU_STEAM_GPTK_ENGINE:-$BASE/cx26-engine-steam}"
 
 [ -x "$SRC/bin/wine" ] || { echo "soju: the engine is not installed; run: soju install" >&2; exit 1; }
+[ -x "$SRC/lib/wine/x86_64-unix/wine" ] || { echo "soju: the engine is missing its wine loader (lib/wine/x86_64-unix/wine); run: soju update" >&2; exit 1; }
 [ -f "$SRC/lib/external/libd3dshared.dylib" ] || { echo "soju: Apple GPTK is not installed; run: soju gptk" >&2; exit 1; }
 SUPPORT=$(SOJU_BASE="$BASE" python3 "$ROOT/scripts/fetch-launcher-support.py") || exit 1
 
@@ -29,7 +30,8 @@ engine_id="$(cat "$SRC/.soju-engine-release" 2>/dev/null || /usr/bin/stat -f %m 
 gptk_id="$(/usr/bin/stat -f %m "$SRC/lib/external/libd3dshared.dylib")"
 want="$engine_id|$gptk_id|$(cat "$SUPPORT/.soju-support-version")"
 
-if [ "$(cat "$DEST/.soju-steam-engine" 2>/dev/null)" != "$want" ]; then
+if [ "$(cat "$DEST/.soju-steam-engine" 2>/dev/null)" != "$want" ] \
+   || [ ! -x "$DEST/bin/wine" ] || [ ! -x "$DEST/lib/wine/x86_64-unix/wine" ]; then
   # Wine starts its server as <engine>/lib/wine/../../bin/wineserver.
   if pgrep -f "$DEST/(lib/wine/\.\./\.\./)?bin/wineserver" >/dev/null 2>&1; then
     echo "soju: quit Steam first (soju steam-kill)" >&2
@@ -39,6 +41,8 @@ if [ "$(cat "$DEST/.soju-steam-engine" 2>/dev/null)" != "$want" ]; then
   rm -rf "$DEST.new"
   cp -Rc "$SRC" "$DEST.new" 2>/dev/null || { rm -rf "$DEST.new"; cp -R "$SRC" "$DEST.new"; }
   cp -f "$SUPPORT/winemac.so" "$DEST.new/lib/wine/x86_64-unix/winemac.so"
+  chmod +x "$DEST.new/bin/wine" "$DEST.new/lib/wine/x86_64-unix/wine" 2>/dev/null || true
+  xattr -d com.apple.quarantine "$DEST.new/bin/wine" "$DEST.new/lib/wine/x86_64-unix/wine" 2>/dev/null || true
   printf '%s\n' "$want" > "$DEST.new/.soju-steam-engine"
   rm -rf "$DEST"
   mv "$DEST.new" "$DEST"

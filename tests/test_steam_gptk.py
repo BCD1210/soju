@@ -154,6 +154,27 @@ class SteamGPTKTests(unittest.TestCase):
         self.assertIn('steam-overlay', text)
         self.assertEqual(text.count('${STEAM_OVERLAY_OVERRIDE}'), 2)
 
+    def test_wine_loader_guards_and_rebuild(self):
+        # Play unsets inherited WINELOADER/WINELOADERNOEXEC so external Wine installs cannot break exec_loader.
+        play = (ROOT / 'scripts/play.sh').read_text()
+        self.assertIn('unset WINELOADER WINELOADERNOEXEC', play)
+        # Engine scripts, installer, updater, and doctor all verify lib/wine/x86_64-unix/wine is executable.
+        for rel in ('scripts/steam-gptk-engine.sh', 'scripts/launcher-engine.sh',
+                    'scripts/update.sh', 'install.sh', 'scripts/doctor.sh'):
+            self.assertIn('lib/wine/x86_64-unix/wine', (ROOT / rel).read_text(), rel)
+        # steam-gptk-engine.sh rejects a source engine missing lib/wine/x86_64-unix/wine with a clear repair hint.
+        src = self.base / 'cx26-engine'
+        (src / 'bin').mkdir(parents=True)
+        (src / 'bin/wine').write_text('#!/bin/sh\nexit 0\n')
+        (src / 'bin/wine').chmod(0o755)
+        (src / 'lib/external').mkdir(parents=True)
+        (src / 'lib/external/libd3dshared.dylib').write_text('x')
+        env = dict(os.environ, SOJU_BASE=str(self.base), SOJU_CX_ENGINE=str(src))
+        res = subprocess.run(['bash', str(ROOT / 'scripts/steam-gptk-engine.sh')],
+                             env=env, capture_output=True, text=True, timeout=30)
+        self.assertNotEqual(res.returncode, 0)
+        self.assertIn('missing its wine loader', res.stderr)
+
 
 if __name__ == '__main__':
     unittest.main()

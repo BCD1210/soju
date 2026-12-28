@@ -199,7 +199,7 @@ carry_gptk(){   # from, to
 if [ "$NEEDS_CX" = 1 ]; then
 # bin/wine alone can be left behind by an interrupted extract; only an engine
 # that actually starts counts as present.
-if [ -x "$ENGINE/bin/wine" ] && DYLD_FALLBACK_LIBRARY_PATH="$ENGINE/lib:/usr/lib" "$ENGINE/bin/wine" --version >/dev/null 2>&1; then
+if [ -x "$ENGINE/bin/wine" ] && [ -x "$ENGINE/lib/wine/x86_64-unix/wine" ] && DYLD_FALLBACK_LIBRARY_PATH="$ENGINE/lib:/usr/lib" "$ENGINE/bin/wine" --version >/dev/null 2>&1; then
   say "[2/4] Engine already present - skipping"
 else
   say "[2/4] Downloading prebuilt engine (~350MB, GPL - built from CodeWeavers' published Wine sources)"
