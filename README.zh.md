@@ -4,7 +4,7 @@
 
 > **在 Apple Silicon Mac 上玩 Windows 游戏，免费开源。**
 
-Soju 在 M1 及更新的 Mac 上安装 **Battle.net、Steam、Epic Games、GOG GALAXY、EA app、Rockstar Games Launcher 和 Ubisoft Connect** 的官方 Windows 客户端，每个客户端使用独立的 Wine 环境，并把游戏集中显示在一个 Mac 游戏库里。项目最初是为了不用 CrossOver 也能运行战网和 Diablo II: Resurrected。
+Soju 在 M1 及更新的 Mac 上安装 **Battle.net、Steam、Epic Games、GOG GALAXY、EA app、Rockstar Games Launcher、Ubisoft Connect 和 Nexon Plug** 的官方 Windows 客户端，每个客户端使用独立的 Wine 环境，并把游戏集中显示在一个 Mac 游戏库里。项目最初是为了不用 CrossOver 也能运行战网和 Diablo II: Resurrected。
 
 ![Soju 统一游戏库](docs/assets/soju-library.png)
 
@@ -80,6 +80,7 @@ soju install
 | GOG GALAXY | ✅ | ✅ | 登录后从游戏库安装并游玩 |
 | Xbox PC / Microsoft Store | ✅ | ✅ | 实验性功能；Retro Classics 可以玩 |
 | EA app、Rockstar Games Launcher、Ubisoft Connect | 能打开登录窗口 | 尚未测试 | |
+| Nexon Plug（含 Nexon Game Manager） | 能打开登录窗口 | 网页启动已接入 | 支持 Safari/Chrome 的 `ngm://`、`ngmj://`、`nexonplug://` 链接 |
 
 更多游戏见[逐个游戏的状态](https://didimlabs.com/mac/)和[玩家反馈](docs/COMPATIBILITY.md)。跑通了别的游戏，或卡在某个游戏上？在游戏详情里点 **Report How It Ran**，发到 [Discussions](https://github.com/BCD1210/soju/discussions)，或到 [Discord](https://discord.gg/ttBDcF5ftz) 提问。
 
@@ -179,15 +180,15 @@ scripts/play.sh epic-kill        # 停止 Epic bottle（关窗口会缩到菜单
 
 2026-08-30 验证：从登录器安装 71 GB 的《霍格沃茨之遗》（UE4，D3D12 走 D3DMetal），进入游戏。两点提示：中日韩输入法已经不影响了（engine-v1.5 起像 Windows 一样，用输入法底下的英文布局生成键表，游戏中切到中文再切回来也没问题）；如果游戏以全屏启动，请在游戏自己的显示设置里改成窗口模式（Soju 不强制）。wine 11.0 的一个已知问题：在多个 Wine 窗口（登录器、游戏、另一个 bottle）之间切换几次后，游戏可能收不到键盘输入，重启游戏即可；上游在 wine 11.11 修复。
 
-### EA app、Rockstar Games Launcher、Ubisoft Connect
+### EA app、Rockstar Games Launcher、Ubisoft Connect、Nexon Plug
 
 ```bash
-soju ea-install        # 或 rockstar-install / ubisoft-install：独立 bottle，官方安装程序
-soju ea                # 或 rockstar / ubisoft：登录、安装和游玩
-soju ea-kill           # 或 rockstar-kill / ubisoft-kill
+soju ea-install        # 或 rockstar-install / ubisoft-install / nexon-install：独立 bottle，官方安装程序
+soju ea                # 或 rockstar / ubisoft / nexon：登录、安装和游玩
+soju ea-kill           # 或 rockstar-kill / ubisoft-kill / nexon-kill
 ```
 
-2026-11-10 验证：三个客户端都能安装并打开登录窗口（未登录账户，游戏尚未测试）。它们的窗口是 Chromium 浏览器，GPU 进程把画面画到另一个进程的窗口里，Wine 的 Mac 驱动无法显示，所以在 CX 引擎上窗口是白色或黑色。因此它们运行在第二个引擎上：在你的 Mac 上从 CX 引擎克隆（APFS 克隆，不额外占用空间），再加上 launcher-support 组件，即带 Soju 补丁 `patches/engine/0007-remote-child-layers.patch`（把 GPU 进程画的内容显示在另一个进程的浏览器窗口里）的 Mac 驱动，以及 Direct3D 10/11 DXMT。战网、Epic 和 GOG 仍使用原来的 CX 引擎。EA app 首次启动会自我更新，然后打开登录页面。
+2026-11-10 验证（Nexon Plug 为 2026-12-29）：客户端都能安装并打开登录窗口（未登录账户，游戏尚未测试）。它们的窗口是 Chromium 浏览器，GPU 进程把画面画到另一个进程的窗口里，Wine 的 Mac 驱动无法显示，所以在 CX 引擎上窗口是白色或黑色。因此它们运行在第二个引擎上：在你的 Mac 上从 CX 引擎克隆（APFS 克隆，不额外占用空间），再加上 launcher-support 组件，即带 Soju 补丁 `patches/engine/0007-remote-child-layers.patch`（把 GPU 进程画的内容显示在另一个进程的浏览器窗口里）的 Mac 驱动，以及 Direct3D 10/11 DXMT。战网、Epic 和 GOG 仍使用原来的 CX 引擎。EA app 首次启动会自我更新，然后打开登录页面。Nexon Plug 同时安装 Nexon Game Manager（`NGM.exe` / `NGM64.exe`）与韩文字体，并将 `Soju.app` 注册为 `ngm://`、`ngmj://`、`nexonplug://` 处理程序，使 Safari 或 Chrome 中的官网启动按钮直接转发给 `NGM64.exe`。
 
 ### GOG GALAXY
 

@@ -2,8 +2,8 @@
   "out": "index.html",
   "lang": "en",
   "base": "",
-  "title": "Soju – play Windows games from Steam, Battle.net, Epic, GOG, EA, Rockstar, Ubisoft and Xbox on Apple Silicon Macs",
-  "description": "Soju is a free, open-source Mac app from Didim Labs that installs the official Windows launchers (Steam, Battle.net, Epic, GOG, EA app, Rockstar, Ubisoft Connect, Xbox PC) on M1–M4 Macs and puts all your games in one library.",
+  "title": "Soju – play Windows games from Steam, Battle.net, Epic, GOG, EA, Rockstar, Ubisoft, Nexon and Xbox on Apple Silicon Macs",
+  "description": "Soju is a free, open-source Mac app from Didim Labs that installs the official Windows launchers (Steam, Battle.net, Epic, GOG, EA app, Rockstar, Ubisoft Connect, Nexon Plug, Xbox PC) on M1–M4 Macs and puts all your games in one library.",
   "canonical": "https://didimlabs.com/",
   "alternates": [
     {
@@ -152,7 +152,7 @@
       "type": "Hero",
       "props": {
         "title": "Soju",
-        "lead": "Soju installs the real Steam, Battle.net, Epic, GOG GALAXY, EA app, Rockstar, Ubisoft Connect and Xbox PC launchers on an Apple Silicon Mac and puts every installed game in one library. Your accounts and purchases stay with each store.",
+        "lead": "Soju installs the real Steam, Battle.net, Epic, GOG GALAXY, EA app, Rockstar, Ubisoft Connect, Nexon Plug and Xbox PC launchers on an Apple Silicon Mac and puts every installed game in one library. Your accounts and purchases stay with each store.",
         "actions": [
           {
             "label": "Download Soju 1.14.77",
@@ -379,7 +379,7 @@
             "items": [
               {
                 "title": "Real launchers",
-                "text": "Battle.net, Epic and GOG share a Wine engine built from [CodeWeavers' sources](https://www.codeweavers.com/crossover/source) with Apple's D3DMetal. EA, Rockstar and Ubisoft run on a copy of it with DXMT. Steam gets its own Wine 11 setup with DXMT for D3D11 games."
+                "text": "Battle.net, Epic and GOG share a Wine engine built from [CodeWeavers' sources](https://www.codeweavers.com/crossover/source) with Apple's D3DMetal. EA, Rockstar, Ubisoft and Nexon Plug run on a copy of it with DXMT. Steam gets its own Wine 11 setup with DXMT for D3D11 games."
               },
               {
                 "title": "One library",

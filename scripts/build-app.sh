@@ -35,8 +35,11 @@ p.write_bytes(plistlib.dumps({
     "NSHighResolutionCapable": True,
     "NSHumanReadableCopyright": "Soju contributors, GPL-3.0-or-later",
     "LSApplicationCategoryType": "public.app-category.games",
-    # soju://store/<game>?buy=1 opens the store (the end of a game demo links here).
-    "CFBundleURLTypes": [{"CFBundleURLName": "app.soju.desktop", "CFBundleURLSchemes": ["soju"]}]
+    # soju://store/<game>?buy=1 opens the store; ngm://, ngmj:// and nexonplug:// hand browser game launches to NGM.
+    "CFBundleURLTypes": [
+        {"CFBundleURLName": "app.soju.desktop", "CFBundleURLSchemes": ["soju"]},
+        {"CFBundleURLName": "app.soju.nexon", "CFBundleTypeRole": "Viewer", "CFBundleURLSchemes": ["ngm", "ngmj", "nexonplug"]},
+    ]
 }))
 PY
 swift "$ROOT/app/Icon.swift" "$STAGE"

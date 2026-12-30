@@ -3,7 +3,7 @@ import AppKit
 import UniformTypeIdentifiers
 
 enum Launcher: String, CaseIterable, Identifiable {
-    case battlenet, steam, epic, gog, ea, rockstar, ubisoft, xbox, didim
+    case battlenet, steam, epic, gog, ea, rockstar, ubisoft, nexon, xbox, didim
     var id: String { rawValue }
     /// Platforms with something to install on the Platforms page (not native Didim Labs games).
     static var installable: [Launcher] { allCases.filter { $0 != .didim } }
@@ -27,6 +27,7 @@ enum Launcher: String, CaseIterable, Identifiable {
         case .ea: return "EA app"
         case .rockstar: return "Rockstar Games"
         case .ubisoft: return "Ubisoft Connect"
+        case .nexon: return "Nexon Plug"
         case .xbox: return "Xbox PC"
         case .didim: return "Didim Labs"
         }
@@ -38,6 +39,7 @@ enum Launcher: String, CaseIterable, Identifiable {
         case .epic: return "Your Epic Games library"
         case .gog: return "Your GOG library"
         case .ea, .rockstar, .ubisoft: return "New: sign-in works, games not tested yet"
+        case .nexon: return "Nexon Plug & NGM · Korean/JP web launch (anti-cheat varies by game)"
         case .xbox: return "Game Pass and Microsoft Store · experimental"
         case .didim: return "Native Mac games"
         }
@@ -51,6 +53,7 @@ enum Launcher: String, CaseIterable, Identifiable {
         case .ea: return "EA account"
         case .rockstar: return "Rockstar Games account"
         case .ubisoft: return "Ubisoft account"
+        case .nexon: return "Nexon account"
         case .epic: return "Epic account"
         case .battlenet: return "Blizzard account"
         case .xbox: return "Microsoft account"
@@ -66,6 +69,7 @@ enum Launcher: String, CaseIterable, Identifiable {
         case .ea: return "e.circle.fill"
         case .rockstar: return "star.circle.fill"
         case .ubisoft: return "u.circle.fill"
+        case .nexon: return "n.circle.fill"
         case .xbox: return "xbox.logo"
         case .didim: return "cat.fill"
         }
@@ -79,6 +83,7 @@ enum Launcher: String, CaseIterable, Identifiable {
         case .ea: return "ea-bottle/drive_c/Program Files/Electronic Arts/EA Desktop"
         case .rockstar: return "rockstar-bottle/drive_c/Program Files/Rockstar Games/Launcher/Launcher.exe"
         case .ubisoft: return "ubisoft-bottle/drive_c/Program Files (x86)/Ubisoft/Ubisoft Game Launcher/UbisoftConnect.exe"
+        case .nexon: return "nexon-bottle/drive_c/Nexon/NexonPlug/NexonPlug.exe"
         case .xbox: return "xbox-bottle/drive_c/ProgramData/Soju/xbox.json"
         case .didim: return "didim-games"
         }
@@ -154,6 +159,16 @@ struct SojuLogo: View {
     @Published var requestedAuth: [String]?
 
     func open(_ url: URL) {
+        if let scheme = url.scheme?.lowercased(), ["ngm", "ngmj", "nexonplug"].contains(scheme) {
+            guard installed.contains(.nexon) else {
+                requestedPage = "accounts"
+                issueTitle = "Nexon Plug is not installed"
+                libraryIssue = "Install Nexon Plug in Stores first, then click Game Start on the Nexon website again."
+                return
+            }
+            launchNexonURL(url)
+            return
+        }
         if url.scheme == "soju", url.host == "auth", url.path == "/done" {
             let items = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems ?? []
             let state = items.first { $0.name == "state" }?.value ?? "", code = items.first { $0.name == "code" }?.value ?? ""
@@ -521,6 +536,37 @@ struct SojuLogo: View {
     private func launchFailed(_ launcher: Launcher, log url: URL) {
         failed = true; activity = launcher.title + " needs attention."
         log = (try? Data(contentsOf: url)).map { String(decoding: $0.suffix(60000), as: UTF8.self) } ?? ""
+    }
+
+    func launchNexonURL(_ url: URL) {
+        let raw = url.absoluteString
+        guard !raw.isEmpty, raw.utf8.count <= 8192 else { return }
+        do {
+            let (p, logURL) = try task(["nexon-url", raw], logName: "desktop-nexon-url")
+            let opening = "Launching via Nexon Game Manager…"
+            p.terminationHandler = { [weak self] process in
+                DispatchQueue.main.async {
+                    guard let self else { return }
+                    self.launching.remove(.nexon)
+                    if process.terminationStatus != 0 && !self.busy {
+                        self.launchFailed(.nexon, log: logURL)
+                    } else if !self.busy && self.activity == opening {
+                        self.activity = "Ready."
+                    }
+                    self.refresh(); self.refreshLibrary()
+                }
+            }
+            try p.run()
+            launching.insert(.nexon)
+            failed = false; activity = opening
+            DispatchQueue.main.asyncAfter(deadline: .now() + 8) { [weak self, weak p] in
+                guard let self, p?.isRunning == true else { return }
+                if !self.busy && self.activity == opening { self.activity = "Ready." }
+            }
+        } catch {
+            failed = true; activity = "Could not launch Nexon Game Manager"
+            log = error.localizedDescription
+        }
     }
 
     func stopOperation() {

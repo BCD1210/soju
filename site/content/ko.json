@@ -2,8 +2,8 @@
   "out": "ko/index.html",
   "lang": "ko",
   "base": "../",
-  "title": "소주(Soju) – 애플 실리콘 맥에서 스팀·배틀넷·에픽·GOG·Xbox 윈도우 게임 실행",
-  "description": "소주는 Didim Labs가 만든 무료 오픈소스 맥 앱입니다. M1~M4 맥에 스팀, 배틀넷, 에픽, GOG, EA, 락스타, 유비소프트, Xbox PC 윈도우 런처를 설치하고 모든 게임을 한 라이브러리에서 실행합니다.",
+  "title": "소주(Soju) – 애플 실리콘 맥에서 스팀·배틀넷·에픽·GOG·넥슨·Xbox 윈도우 게임 실행",
+  "description": "소주는 Didim Labs가 만든 무료 오픈소스 맥 앱입니다. M1~M4 맥에 스팀, 배틀넷, 에픽, GOG, EA, 락스타, 유비소프트, 넥슨플러그, Xbox PC 윈도우 런처를 설치하고 모든 게임을 한 라이브러리에서 실행합니다.",
   "canonical": "https://didimlabs.com/ko/",
   "alternates": [
     {
@@ -21,7 +21,7 @@
   ],
   "og": {
     "title": "소주: 맥에서 윈도우 게임 런처 실행",
-    "description": "무료 오픈소스. 스팀, 배틀넷, 에픽, GOG, EA, 락스타, 유비소프트, Xbox PC 게임을 맥 라이브러리 하나로.",
+    "description": "무료 오픈소스. 스팀, 배틀넷, 에픽, GOG, EA, 락스타, 유비소프트, 넥슨플러그, Xbox PC 게임을 맥 라이브러리 하나로.",
     "image": "https://didimlabs.com/assets/soju-share.png",
     "imageAlt": "손으로 그린 소주병과 잔 소주 로고, 소주 라이브러리 화면"
   },
@@ -70,7 +70,7 @@
       "type": "Hero",
       "props": {
         "title": "소주 (Soju)",
-        "lead": "소주는 애플 실리콘 맥에 진짜 스팀, 배틀넷, 에픽, GOG GALAXY, EA 앱, 락스타, 유비소프트 커넥트, Xbox PC 런처를 설치하고, 설치한 게임을 한 라이브러리에 모아 줍니다. 계정과 구매는 각 스토어에 그대로 있습니다.",
+        "lead": "소주는 애플 실리콘 맥에 진짜 스팀, 배틀넷, 에픽, GOG GALAXY, EA 앱, 락스타, 유비소프트 커넥트, 넥슨플러그(NGM), Xbox PC 런처를 설치하고, 설치한 게임을 한 라이브러리에 모아 줍니다. 계정과 구매는 각 스토어에 그대로 있습니다.",
         "actions": [
           {
             "label": "소주 1.14.77 다운로드",
@@ -287,7 +287,7 @@
             "items": [
               {
                 "title": "진짜 런처",
-                "text": "배틀넷·에픽·GOG는 [CodeWeavers 소스](https://www.codeweavers.com/crossover/source)로 만든 Wine 엔진과 애플 D3DMetal을 같이 씁니다. 스팀은 D3D11 게임용 DXMT가 들어간 Wine 11 환경을 따로 씁니다."
+                "text": "배틀넷·에픽·GOG는 [CodeWeavers 소스](https://www.codeweavers.com/crossover/source)로 만든 Wine 엔진과 애플 D3DMetal을 같이 씁니다. EA·락스타·유비소프트·넥슨플러그는 같은 엔진의 복제본에 DXMT를 얹어 돌립니다. 스팀은 D3D11 게임용 DXMT가 들어간 Wine 11 환경을 따로 씁니다."
               },
               {
                 "title": "라이브러리 하나",

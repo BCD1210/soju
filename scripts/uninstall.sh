@@ -2,7 +2,7 @@
 # soju uninstall: remove what soju created, asking per category.
 #   soju uninstall          interactive
 #   soju uninstall --yes    remove everything without asking
-#   soju uninstall launcher <battlenet|steam|epic|gog|ea|rockstar|ubisoft|xbox>
+#   soju uninstall launcher <battlenet|steam|epic|gog|ea|rockstar|ubisoft|nexon|xbox>
 #                           remove one launcher, its games and its app; nothing else
 set -euo pipefail
 
@@ -38,7 +38,7 @@ stop_bottle() {
     done
     return 0
   fi
-  case "$b" in ea-bottle|rockstar-bottle|ubisoft-bottle)
+  case "$b" in ea-bottle|rockstar-bottle|ubisoft-bottle|nexon-bottle)
     [ -x "$BASE/cx26-engine-launchers/bin/wineserver" ] && ws="$BASE/cx26-engine-launchers/bin/wineserver" ;;
   esac
   if [ "$b" = steam-bottle ]; then
@@ -62,6 +62,7 @@ if [ "${1:-}" = launcher ]; then
     ea) bottles=(ea-bottle); app="EA app" ;;
     rockstar) bottles=(rockstar-bottle); app="Rockstar Games Launcher" ;;
     ubisoft) bottles=(ubisoft-bottle); app="Ubisoft Connect" ;;
+    nexon) bottles=(nexon-bottle); app="Nexon Plug" ;;
     xbox) bottles=(xbox-bottle); app="" ;;
     *) echo "Choose one of the launchers."; exit 64 ;;
   esac
@@ -93,7 +94,7 @@ fi
 # Only bundles install.sh wrote for this install (their launcher script names
 # this engine), so a custom SOJU_BASE never removes another install's apps.
 apps=()
-for a in "Battle.net" "Steam (Windows)" "Epic Games Launcher" "GOG GALAXY" "EA app" "Rockstar Games Launcher" "Ubisoft Connect"; do
+for a in "Battle.net" "Steam (Windows)" "Epic Games Launcher" "GOG GALAXY" "EA app" "Rockstar Games Launcher" "Ubisoft Connect" "Nexon Plug"; do
   l="$HOME/Applications/$a.app/Contents/MacOS/launcher"
   [ -f "$l" ] && grep -q "scripts/play.sh" "$l" && names_engine "$l" && apps+=("$HOME/Applications/$a.app")
 done
@@ -103,7 +104,7 @@ if [ "${#apps[@]}" -gt 0 ]; then
 fi
 
 # 3. Bottles (this is where installed games live; can be tens of GB).
-for b in bottle steam-bottle epic-bottle gog-bottle ea-bottle rockstar-bottle ubisoft-bottle xbox-bottle ue-bottles; do
+for b in bottle steam-bottle epic-bottle gog-bottle ea-bottle rockstar-bottle ubisoft-bottle nexon-bottle xbox-bottle ue-bottles; do
   d="$BASE/$b"
   [ -d "$d" ] || continue
   sz=$(du -sh "$d" 2>/dev/null | cut -f1)
@@ -154,7 +155,7 @@ fi
 if [ -d "$ENGINE" ]; then
   sz=$(du -sh "$ENGINE" 2>/dev/null | cut -f1)
   if ask "Remove the engine ($sz, includes the GPTK payload; re-downloadable with soju install)?"; then
-    for b in bottle epic-bottle gog-bottle ea-bottle rockstar-bottle ubisoft-bottle ue-bottles; do stop_bottle "$b"; done
+    for b in bottle epic-bottle gog-bottle ea-bottle rockstar-bottle ubisoft-bottle nexon-bottle ue-bottles; do stop_bottle "$b"; done
     rm -rf "$ENGINE" "$BASE/cx26-engine-launchers"; REMOVED=1; echo "  removed"
   fi
 fi

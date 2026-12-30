@@ -10,10 +10,10 @@ ROOT = Path(__file__).resolve().parent.parent
 
 class LauncherTests(unittest.TestCase):
     def test_plan_needs_the_engine(self):
-        env = dict(os.environ, SOJU_PLATFORMS="ea,rockstar,ubisoft")
+        env = dict(os.environ, SOJU_PLATFORMS="ea,rockstar,ubisoft,nexon")
         out = subprocess.run(["bash", str(ROOT / "install.sh"), "--plan"], env=env,
                              capture_output=True, text=True, check=True).stdout
-        self.assertIn("platforms=ea rockstar ubisoft", out)
+        self.assertIn("platforms=ea rockstar ubisoft nexon", out)
         self.assertIn("cx_engine=1", out)
         self.assertIn("steam_runtime=0", out)
 
@@ -31,7 +31,7 @@ class LauncherTests(unittest.TestCase):
         play = (ROOT / "scripts/play.sh").read_text()
         cli = (ROOT / "scripts/soju").read_text()
         reaper = (ROOT / "scripts/soju-reaper.sh").read_text()
-        for mode in ("ea", "rockstar", "ubisoft"):
+        for mode in ("ea", "rockstar", "ubisoft", "nexon"):
             self.assertIn(mode + "-kill", play)
             self.assertIn(mode + "-install", cli)
             self.assertIn("  %s)\n" % mode, reaper)

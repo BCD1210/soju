@@ -29,14 +29,16 @@ case "$ACTION" in
     exit 0 ;;
   launch)
     if [ "${1:-}" = steam ]; then export SOJU_STEAM_STARTUP="$ROOT/tools/steam-startup"; fi
-    case "${1:-}" in battlenet|steam|epic|gog|ea|rockstar|ubisoft) exec bash "$ROOT/scripts/play.sh" "$1" ;;
+    case "${1:-}" in battlenet|steam|epic|gog|ea|rockstar|ubisoft|nexon) exec bash "$ROOT/scripts/play.sh" "$1" ;;
       *) echo "Choose one of the launchers."; exit 64 ;; esac ;;
+  nexon-url)
+    exec bash "$ROOT/scripts/play.sh" nexon "${1:?Missing Nexon launch URL}" ;;
   show-steam)
     export SOJU_STEAM_STARTUP="$ROOT/tools/steam-startup"
     exec bash "$ROOT/scripts/play.sh" steam-show ;;
   quit)   # Platforms > Force Quit: everything in that launcher's bottle, leftovers of a dead server included
     case "${1:-}" in battlenet) exec bash "$ROOT/scripts/play.sh" kill ;;
-      steam|epic|gog|ea|rockstar|ubisoft) exec bash "$ROOT/scripts/play.sh" "$1-kill" ;;
+      steam|epic|gog|ea|rockstar|ubisoft|nexon) exec bash "$ROOT/scripts/play.sh" "$1-kill" ;;
       *) echo "Choose one of the launchers."; exit 64 ;; esac ;;
   vr)
     case "${1:-}" in setup|play) exec python3 "$ROOT/scripts/d2r-vr.py" "$1" ;;

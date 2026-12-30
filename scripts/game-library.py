@@ -17,7 +17,8 @@ import soju_anticheat
 from urllib.parse import quote
 
 FOLDERS = {'steam': 'steam-bottle', 'epic': 'epic-bottle',
-           'battlenet': 'bottle', 'gog': 'gog-bottle', 'xbox': 'xbox-bottle'}
+           'battlenet': 'bottle', 'gog': 'gog-bottle', 'xbox': 'xbox-bottle',
+           'nexon': 'nexon-bottle'}
 # Steam games that stop without Apple GPTK (soju steam-gptk on): Overwatch 2, and
 # Diablo II: Resurrected, whose loader needs GPTK's libd3dshared. Order of the Sinking Star
 # asks for Direct3D feature level 12_0 and shows an error window under the Direct3D 11 setup (#171).
@@ -66,6 +67,7 @@ CLIENTS = {
     'gog': 'Program Files/GOG Galaxy/GalaxyClient.exe',
     # Xbox PC has no Windows client: `xbox.sh install` writes this marker.
     'xbox': 'ProgramData/Soju/xbox.json',
+    'nexon': 'Nexon/NexonPlug/NexonPlug.exe',
 }
 XBOX_ENGINE = 'Set up Xbox PC again in Stores: it installs the engine Xbox PC games run on.'
 XBOX_GPTK = "Add Apple's Game Porting Toolkit in Stores before playing."
@@ -506,6 +508,31 @@ class Library:
             self.games[key] = dict(id=key, platform='didim', title=item['title'].strip()[:300],
                                    install_path=item['folder'], artwork=item['artwork'], issue=None,
                                    arguments=[item['app']])
+
+    def nexon(self):
+        # Nexon Game Manager (NGM) installs games under C:\Nexon\<GameFolder>.
+        nexon_root = self.base / self.folders['nexon'] / 'drive_c/Nexon'
+        if not nexon_root.is_dir(): return
+        cache = self.base / 'library-artwork'
+        for folder in sorted(nexon_root.iterdir(), key=lambda p: p.name.casefold()):
+            if folder.name.startswith('.') or folder.name.casefold() in ('nexonplug', 'ngm', 'common'):
+                continue
+            if not folder.is_dir() and not folder.is_symlink():
+                continue
+            try:
+                exes = [p for p in folder.iterdir()
+                        if p.is_file() and p.suffix.lower() == '.exe'
+                        and not any(k in p.name.lower() for k in ('unins', 'crash', 'setup', 'ngm'))]
+            except OSError:
+                exes = []
+            if not exes:
+                continue
+            uid = re.sub(r'[^A-Za-z0-9_.-]+', '_', folder.name).strip('_')[:120]
+            if not uid:
+                continue
+            main_exe = max(exes, key=lambda p: p.stat().st_size if p.exists() else 0)
+            icon = executable_icon(main_exe, cache)
+            self.add('nexon', uid, folder.name, folder, ['--from-library'], artwork=icon, ready=True)
 
     def _load(self, game_id=None):
         self.games, self.warnings = {}, []

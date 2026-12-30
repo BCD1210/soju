@@ -6,7 +6,7 @@
 
 [![Discord: join the Soju server](https://img.shields.io/badge/Discord-join-5865F2?logo=discord&logoColor=white)](https://discord.gg/ttBDcF5ftz)
 
-Soju installs the official Windows launchers for **Battle.net, Steam, Epic Games, GOG GALAXY, EA app, Rockstar Games Launcher and Ubisoft Connect** on M1-or-newer Macs, keeps each one in its own Wine setup, and lists your games in one Mac library. It began as a way to run Battle.net and Diablo II: Resurrected without CrossOver.
+Soju installs the official Windows launchers for **Battle.net, Steam, Epic Games, GOG GALAXY, EA app, Rockstar Games Launcher, Ubisoft Connect and Nexon Plug** on M1-or-newer Macs, keeps each one in its own Wine setup, and lists your games in one Mac library. It began as a way to run Battle.net and Diablo II: Resurrected without CrossOver.
 
 ![Soju unified game library](docs/assets/soju-library.png)
 
@@ -82,6 +82,7 @@ Tested by us on an M4 Pro with macOS 26.5, unless a row says it is a player's re
 | GOG GALAXY | ✅ | ✅ | sign in, install from the library and play |
 | Xbox PC / Microsoft Store | ✅ | ✅ | experimental; Retro Classics plays |
 | EA app, Rockstar Games Launcher, Ubisoft Connect | sign-in window opens | not tested yet | |
+| Nexon Plug (with Nexon Game Manager) | sign-in window opens | web launch wired | handles `ngm://`, `ngmj://` and `nexonplug://` links from Safari/Chrome |
 
 More games: [status game by game](https://didimlabs.com/mac/) and [players' reports](docs/COMPATIBILITY.md). Got another game running, or stuck on one? Use **Report How It Ran** in the game's sheet, post in [Discussions](https://github.com/BCD1210/soju/discussions), or ask on [Discord](https://discord.gg/ttBDcF5ftz).
 
@@ -194,15 +195,15 @@ scripts/play.sh epic-kill        # stop the Epic bottle (closing the window park
 
 Verified 2026-08-30: 71 GB install of Hogwarts Legacy (UE4, D3D12 through D3DMetal) from the launcher, then in-game. Two things to know: a Korean/Japanese/Chinese input source no longer matters (engine-v1.5 builds the key tables from the ASCII layout the input method sits on, as Windows does, so you can switch to Korean and back mid-game); and if a game starts full screen, set windowed mode in its own display settings (Soju does not force it). One known wine 11.0 issue: after switching between several Wine windows (a launcher, a game, another bottle) a game can stop receiving keyboard input until it is restarted; upstream fixed this in wine 11.11.
 
-### EA app, Rockstar Games Launcher, Ubisoft Connect
+### EA app, Rockstar Games Launcher, Ubisoft Connect, Nexon Plug
 
 ```bash
-soju ea-install        # or rockstar-install / ubisoft-install: separate bottle, official installer
-soju ea                # or rockstar / ubisoft: log in, install and play
-soju ea-kill           # or rockstar-kill / ubisoft-kill
+soju ea-install        # or rockstar-install / ubisoft-install / nexon-install: separate bottle, official installer
+soju ea                # or rockstar / ubisoft / nexon: log in, install and play
+soju ea-kill           # or rockstar-kill / ubisoft-kill / nexon-kill
 ```
 
-Verified 2026-11-10: install and sign-in window for all three (not signed in to an account; games not tested yet). Their windows are Chromium browsers whose GPU process draws into a window another process owns. Wine's Mac driver cannot present that, so on the CX engine these launchers stay white or black. They run on a second engine instead, made on your Mac from the CX engine (an APFS clone, no extra space) plus the launcher-support component: the Mac driver with Soju's `patches/engine/0007-remote-child-layers.patch`, which shows a GPU process's drawing in the browser window another process owns, and DXMT for Direct3D 10/11. Battle.net, Epic and GOG keep the CX engine unchanged. The EA app updates itself on its first start and then opens its sign-in page.
+Verified 2026-11-10 (Nexon Plug 2026-12-29): install and sign-in window (not signed in to an account; games not tested yet). Their windows are Chromium browsers whose GPU process draws into a window another process owns. Wine's Mac driver cannot present that, so on the CX engine these launchers stay white or black. They run on a second engine instead, made on your Mac from the CX engine (an APFS clone, no extra space) plus the launcher-support component: the Mac driver with Soju's `patches/engine/0007-remote-child-layers.patch`, which shows a GPU process's drawing in the browser window another process owns, and DXMT for Direct3D 10/11. Battle.net, Epic and GOG keep the CX engine unchanged. The EA app updates itself on its first start and then opens its sign-in page. Nexon Plug also installs Nexon Game Manager (`NGM.exe` / `NGM64.exe`), Korean fonts and locale settings, and registers `Soju.app` for `ngm://`, `ngmj://` and `nexonplug://` links so starting a game on a Nexon website in Safari or Chrome forwards directly into `NGM64.exe` (games with kernel anti-cheat such as BlackCipher/NGS may still block online matches under Wine).
 
 ### GOG GALAXY
 

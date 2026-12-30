@@ -33,7 +33,7 @@ if [ "$(cat "$DEST/.soju-launcher-engine" 2>/dev/null)" != "$want" ] \
    || [ ! -x "$DEST/bin/wine" ] || [ ! -x "$DEST/lib/wine/x86_64-unix/wine" ]; then
   # Wine starts its server as <engine>/lib/wine/../../bin/wineserver.
   if pgrep -f "$DEST/(lib/wine/\.\./\.\./)?bin/wineserver" >/dev/null 2>&1; then
-    echo "soju: quit the EA app, Rockstar Games Launcher and Ubisoft Connect first (soju ea-kill, rockstar-kill, ubisoft-kill)" >&2
+    echo "soju: quit the EA app, Rockstar Games Launcher, Ubisoft Connect and Nexon Plug first (soju ea-kill, rockstar-kill, ubisoft-kill, nexon-kill)" >&2
     exit 1
   fi
   echo "Preparing the engine for the EA app, Rockstar and Ubisoft" >&2

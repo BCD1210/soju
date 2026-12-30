@@ -20,7 +20,7 @@ ROOT = Path(__file__).resolve().parent.parent
 BASE = Path(os.environ.get("SOJU_BASE", str(Path.home() / ".battlenet-macos")))
 NEW = "https://github.com/BCD1210/soju/issues/new"
 STORES = {"battlenet": "Battle.net", "steam": "Steam", "epic": "Epic Games Launcher", "gog": "GOG GALAXY",
-          "ea": "EA app", "rockstar": "Rockstar Games Launcher", "ubisoft": "Ubisoft Connect", "xbox": "Xbox PC"}
+          "ea": "EA app", "rockstar": "Rockstar Games Launcher", "ubisoft": "Ubisoft Connect", "nexon": "Nexon Plug", "xbox": "Xbox PC"}
 
 
 def run(*cmd):

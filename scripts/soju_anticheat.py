@@ -17,6 +17,7 @@ ANTICHEAT = (("eac", "Easy Anti-Cheat", ("easyanticheat", "easyanticheat_eos", "
              ("vanguard", "Riot Vanguard", ("vgk.sys", "vgc.exe")),
              ("gameguard", "nProtect GameGuard", ("gameguard", "gameguard.des")),
              ("xigncode", "XIGNCODE3", ("xigncode",)),
+             ("ngs", "Nexon Game Security", ("blackcipher", "blackcipher.aes", "blackcipher64.aes")),
              ("punkbuster", "PunkBuster", ("pb", "punkbuster")))
 
 

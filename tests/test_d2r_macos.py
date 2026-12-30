@@ -49,6 +49,7 @@ class D2RMacOSTests(unittest.TestCase):
         (ext / 'libd3dshared.dylib').touch()
         for arch in ('x86_64-windows', 'x86_64-unix', 'i386-windows'):
             (self.engine / 'lib/wine' / arch).mkdir(parents=True)
+        self.executable(self.engine / 'lib/wine/x86_64-unix/wine', 'exit 0')
         for name in ('ntdll.dll', 'esent.dll'):
             (self.engine / 'lib/wine/i386-windows' / name).touch()
         for name in ('d3d11', 'd3d12', 'dxgi'):

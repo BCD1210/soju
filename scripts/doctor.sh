@@ -19,13 +19,14 @@ fail(){ printf '  FAIL  %s\n' "$*"; nfail=$((nfail+1)); }
 info(){ printf '  -     %s\n' "$*"; }
 
 SCOPE="${1:-installed}"
-case "$SCOPE" in installed|all|steam|battlenet|d2r|epic|gog|ea|rockstar|ubisoft|xbox) ;; *) echo "Usage: soju doctor [steam|battlenet|d2r|epic|gog|ea|rockstar|ubisoft|xbox|all]"; exit 64 ;; esac
+case "$SCOPE" in installed|all|steam|battlenet|d2r|epic|gog|ea|rockstar|ubisoft|nexon|xbox) ;; *) echo "Usage: soju doctor [steam|battlenet|d2r|epic|gog|ea|rockstar|ubisoft|nexon|xbox|all]"; exit 64 ;; esac
 NEEDS_CX=0
 case "$SCOPE" in
-  all|battlenet|d2r|epic|gog|ea|rockstar|ubisoft) NEEDS_CX=1 ;;
+  all|battlenet|d2r|epic|gog|ea|rockstar|ubisoft|nexon) NEEDS_CX=1 ;;
   installed)
     if [ -x "$ENGINE/bin/wine" ] || [ -d "$BASE/bottle" ] || [ -d "$BASE/epic-bottle" ] || [ -d "$BASE/gog-bottle" ] \
-       || [ -d "$BASE/ea-bottle" ] || [ -d "$BASE/rockstar-bottle" ] || [ -d "$BASE/ubisoft-bottle" ]; then NEEDS_CX=1; fi ;;
+       || [ -d "$BASE/ea-bottle" ] || [ -d "$BASE/rockstar-bottle" ] || [ -d "$BASE/ubisoft-bottle" ] \
+       || [ -d "$BASE/nexon-bottle" ]; then NEEDS_CX=1; fi ;;
 esac
 echo "soju doctor ($SCOPE)"
 
@@ -62,7 +63,7 @@ if [ -x "$ENGINE/bin/wine" ]; then
   tag=$(cat "$ENGINE/.soju-engine-release" 2>/dev/null || echo "")
   [ -n "$tag" ] && info "installed engine release: $tag" || info "engine release tag not recorded (installed before v1.2 of the installer)"
   # soju update installs only the engine these scripts pin.
-  pinned=$(sed -n 's/^ENGINE_TAG="\(.*\)"$/\1/p' "$ROOT/scripts/update.sh" | head -1)
+  pinned=$(sed -n 's/^ENGINE_TAG="\(.*\)"$/\1/p' "$ROOT/scripts/update.sh" 2>/dev/null | head -1)
   if [ -z "$pinned" ]; then
     info "engine pin not found in $ROOT/scripts/update.sh"
   elif [ "$pinned" = "$tag" ]; then pass "engine is the release these scripts use ($pinned)"
@@ -148,9 +149,16 @@ fi
 LAUNCHERS=0
 for l in "ea|EA app|Program Files/Electronic Arts/EA Desktop" \
          "rockstar|Rockstar Games Launcher|Program Files/Rockstar Games/Launcher/Launcher.exe" \
-         "ubisoft|Ubisoft Connect|Program Files (x86)/Ubisoft/Ubisoft Game Launcher/UbisoftConnect.exe"; do
+         "ubisoft|Ubisoft Connect|Program Files (x86)/Ubisoft/Ubisoft Game Launcher/UbisoftConnect.exe" \
+         "nexon|Nexon Plug|Nexon/NexonPlug/NexonPlug.exe"; do
   IFS='|' read -r id name client <<<"$l"
-  if [ -e "$BASE/$id-bottle/drive_c/$client" ]; then pass "$name bottle"; LAUNCHERS=1
+  if [ -e "$BASE/$id-bottle/drive_c/$client" ]; then
+    pass "$name bottle"; LAUNCHERS=1
+    if [ "$id" = nexon ]; then
+      [ -f "$BASE/nexon-bottle/drive_c/ProgramData/Nexon/NGM/NGM64.exe" ] \
+        && pass "Nexon Game Manager (NGM64.exe) present" \
+        || warn "NGM64.exe missing from nexon-bottle (reinstall: soju nexon-install)"
+    fi
   else info "$name not installed (soju $id-install)"; fi
 done
 if [ "$LAUNCHERS" = 1 ]; then

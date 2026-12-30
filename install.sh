@@ -66,7 +66,7 @@ latest_release(){
 }
 
 # ---------- 1. Choose launchers before any download ----------
-ALL="battlenet steam epic gog xbox ea rockstar ubisoft"
+ALL="battlenet steam epic gog xbox ea rockstar ubisoft nexon"
 if [ -n "${SOJU_PLATFORMS:-}" ]; then
   PLATFORMS="$(echo "$SOJU_PLATFORMS" | tr ',' ' ')"
 else
@@ -81,6 +81,7 @@ else
   6) EA app
   7) Rockstar Games Launcher
   8) Ubisoft Connect
+  9) Nexon Plug & NGM     (Korean/JP Nexon launcher + browser ngm:// launch)
 EOT
   read -r -p "  Your choice [1]: " choice < "$TTY" || choice=1
   [ -n "$choice" ] || choice=1
@@ -95,6 +96,7 @@ EOT
       6|ea)        PLATFORMS="$PLATFORMS ea" ;;
       7|rockstar)  PLATFORMS="$PLATFORMS rockstar" ;;
       8|ubisoft)   PLATFORMS="$PLATFORMS ubisoft" ;;
+      9|nexon)     PLATFORMS="$PLATFORMS nexon" ;;
       *) echo "Unknown choice: $c"; exit 64 ;;
     esac
   done
@@ -300,8 +302,8 @@ for p in $PLATFORMS; do
     xbox)
       say "Xbox PC: building the Xodus backend from source (Rust; a few minutes the first time)"
       bash "$SOJU_DIR/scripts/xbox.sh" install ;;
-    ea|rockstar|ubisoft)
-      case "$p" in ea) n="EA app" ;; rockstar) n="Rockstar Games Launcher" ;; *) n="Ubisoft Connect" ;; esac
+    ea|rockstar|ubisoft|nexon)
+      case "$p" in ea) n="EA app" ;; rockstar) n="Rockstar Games Launcher" ;; nexon) n="Nexon Plug" ;; *) n="Ubisoft Connect" ;; esac
       say "$n: creating the bottle + running the official installer"
       SOJU_BASE="$BASE" SOJU_CX_ENGINE="$ENGINE" bash "$SOJU_DIR/scripts/create-launcher-bottle.sh" "$p" ;;
   esac
@@ -330,9 +332,13 @@ make_app(){   # name, play.sh mode, bundle id
       fi
       printf 'export SOJU_STEAM_STARTUP=%q\n' "$startup"
     fi
-    printf 'exec /bin/bash %q %q\n' "$SOJU_DIR/scripts/play.sh" "$2"
+    printf 'exec /bin/bash %q %q "$@"\n' "$SOJU_DIR/scripts/play.sh" "$2"
   } > "$APP/Contents/MacOS/launcher"
   chmod +x "$APP/Contents/MacOS/launcher"
+  local url_types=""
+  if [ "$2" = nexon ]; then
+    url_types='<key>CFBundleURLTypes</key><array><dict><key>CFBundleURLName</key><string>app.soju.nexon</string><key>CFBundleTypeRole</key><string>Viewer</string><key>CFBundleURLSchemes</key><array><string>ngm</string><string>ngmj</string><string>nexonplug</string></array></dict></array>'
+  fi
   cat > "$APP/Contents/Info.plist" <<EOF
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -341,6 +347,7 @@ make_app(){   # name, play.sh mode, bundle id
 <key>CFBundleExecutable</key><string>launcher</string>
 <key>CFBundleIdentifier</key><string>$3</string>
 <key>CFBundlePackageType</key><string>APPL</string>
+$url_types
 </dict></plist>
 EOF
   codesign -f -s - "$APP" 2>/dev/null || true
@@ -356,12 +363,13 @@ for p in $PLATFORMS; do
     ea)        make_app "EA app" ea app.soju.ea ;;
     rockstar)  make_app "Rockstar Games Launcher" rockstar app.soju.rockstar ;;
     ubisoft)   make_app "Ubisoft Connect" ubisoft app.soju.ubisoft ;;
+    nexon)     make_app "Nexon Plug" nexon app.soju.nexon ;;
     xbox)      echo "  Xbox PC has no launcher app: sign in from Soju > Accounts, or run soju xbox-login" ;;
   esac
 done
 
 say "Done! 🍶  Double-click the app(s) above, log in, install and play."
-echo "Command line: $SOJU_DIR/scripts/soju  (battlenet | d2r | kill | epic | gog | ea | rockstar | ubisoft | steam | <name>-kill | doctor | update)"
+echo "Command line: $SOJU_DIR/scripts/soju  (battlenet | d2r | kill | epic | gog | ea | rockstar | ubisoft | nexon | steam | <name>-kill | doctor | update)"
 [ "$NEEDS_CX" = 0 ] || GPTK_OK || echo "NOTE: GPTK was skipped - before launching a game, mount the GPTK dmg and run:  $SOJU_DIR/scripts/soju gptk"
 echo
 echo "Something broke?  Run 'soju doctor' and paste its output in an issue: https://github.com/BCD1210/soju/issues"

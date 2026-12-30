@@ -4,7 +4,7 @@
 
 > **Apple Silicon 맥에서 Windows 게임을 하는 무료 오픈소스 앱.**
 
-Soju는 M1 이후 맥에 **Battle.net·Steam·Epic Games·GOG GALAXY·EA 앱·Rockstar Games Launcher·Ubisoft Connect** 공식 Windows 런처를 설치하고, 런처마다 Wine 환경을 따로 두고, 게임을 맥 라이브러리 한 곳에 모아 보여줍니다. CrossOver 없이 Battle.net과 디아블로 2: 레저렉션을 돌리려고 시작한 프로젝트입니다.
+Soju는 M1 이후 맥에 **Battle.net·Steam·Epic Games·GOG GALAXY·EA 앱·Rockstar Games Launcher·Ubisoft Connect·넥슨플러그(Nexon Plug)** 공식 Windows 런처를 설치하고, 런처마다 Wine 환경을 따로 두고, 게임을 맥 라이브러리 한 곳에 모아 보여줍니다. CrossOver 없이 Battle.net과 디아블로 2: 레저렉션을 돌리려고 시작한 프로젝트입니다.
 
 ![Soju 통합 게임 라이브러리](docs/assets/soju-library.png)
 
@@ -80,6 +80,7 @@ soju install
 | GOG GALAXY | ✅ | ✅ | 로그인 후 라이브러리에서 설치·플레이 |
 | Xbox PC / Microsoft Store | ✅ | ✅ | 실험 기능. Retro Classics가 플레이됩니다 |
 | EA 앱, Rockstar Games Launcher, Ubisoft Connect | 로그인 창까지 | 아직 확인 못 함 | |
+| 넥슨플러그 (Nexon Plug + NGM) | 로그인 창까지 | 웹 실행 연동 | Safari·Chrome의 `ngm://`, `ngmj://`, `nexonplug://` 게임 시작 링크 지원 |
 
 다른 게임은 [게임별 상태](https://didimlabs.com/ko/mac/)와 [사용자 제보](docs/COMPATIBILITY.md)에 있습니다. 다른 게임을 돌렸거나 막힌 게임이 있으면 게임 상세 창의 **Report How It Ran**을 누르거나, [Discussions](https://github.com/BCD1210/soju/discussions)에 올리거나, [Discord](https://discord.gg/ttBDcF5ftz)에서 물어봐 주세요.
 
@@ -176,15 +177,15 @@ scripts/play.sh epic-kill        # Epic 보틀 종료 (창을 닫으면 런처�
 
 검증 2026-08-30: 런처에서 Hogwarts Legacy 71GB 설치 후 인게임까지(UE4, D3DMetal 경유 D3D12). 알아두실 점 두 가지: 한글/일본어/중국어 입력기는 이제 상관없습니다(engine-v1.5부터 Windows처럼 입력기 밑의 영문 레이아웃으로 키 테이블을 만들어서, 게임 중 한글로 바꿨다 돌아와도 됩니다). 게임이 전체화면으로 뜨면 게임 자체 디스플레이 설정에서 창 모드로 바꾸면 됩니다(Soju가 강제하지 않습니다). wine 11.0의 알려진 문제 하나: 여러 Wine 창(런처, 게임, 다른 보틀)을 오간 뒤 게임이 키보드 입력을 못 받는 경우가 있으며 재시작해야 풀립니다. upstream은 wine 11.11에서 수정했습니다.
 
-### EA 앱, Rockstar Games Launcher, Ubisoft Connect
+### EA 앱, Rockstar Games Launcher, Ubisoft Connect, 넥슨플러그(Nexon Plug)
 
 ```bash
-soju ea-install        # 또는 rockstar-install / ubisoft-install: 별도 보틀, 공식 설치 프로그램
-soju ea                # 또는 rockstar / ubisoft: 로그인, 게임 설치, 실행
-soju ea-kill           # 또는 rockstar-kill / ubisoft-kill
+soju ea-install        # 또는 rockstar-install / ubisoft-install / nexon-install: 별도 보틀, 공식 설치 파일
+soju ea                # 또는 rockstar / ubisoft / nexon: 로그인, 게임 설치, 실행
+soju ea-kill           # 또는 rockstar-kill / ubisoft-kill / nexon-kill
 ```
 
-검증 2026-11-10: 세 런처 모두 설치와 로그인 창까지(계정 로그인과 게임은 아직 테스트 안 함). 이 런처들의 창은 Chromium 브라우저이고, GPU 프로세스가 다른 프로세스의 창에 그림을 그립니다. Wine의 맥 드라이버는 이걸 화면에 못 내보내서 CX 엔진에서는 창이 하얗거나 까맣게 나옵니다. 그래서 맥에서 CX 엔진을 복제(APFS 복제라 디스크를 더 쓰지 않음)한 두 번째 엔진에서 돌립니다. 여기에 launcher-support 구성요소, 즉 GPU 프로세스가 그린 화면을 다른 프로세스의 브라우저 창에 보여 주는 소주 패치 `patches/engine/0007-remote-child-layers.patch`를 넣은 맥 드라이버와 Direct3D 10/11용 DXMT를 얹습니다. Battle.net·Epic·GOG는 CX 엔진을 그대로 씁니다. EA 앱은 처음 켤 때 스스로 업데이트한 뒤 로그인 화면을 엽니다.
+검증 2026-11-10(넥슨플러그 2026-12-29): 설치와 로그인 창까지(계정 로그인과 실제 게임 경기는 아직 테스트 안 함). 이 런처들의 창은 Chromium 브라우저이고, GPU 프로세스가 다른 프로세스의 창에 그림을 그립니다. Wine의 맥 드라이버는 이걸 화면에 못 내보내서 CX 엔진에서는 창이 하얗거나 까맣게 나옵니다. 그래서 맥에서 CX 엔진을 복제(APFS 복제라 디스크를 더 쓰지 않음)한 두 번째 엔진에서 돌립니다. 여기에 launcher-support 구성요소, 즉 GPU 프로세스가 그린 화면을 다른 프로세스의 브라우저 창에 보여 주는 소주 패치 `patches/engine/0007-remote-child-layers.patch`를 넣은 맥 드라이버와 Direct3D 10/11용 DXMT를 얹습니다. Battle.net·Epic·GOG는 CX 엔진을 그대로 씁니다. EA 앱은 처음 켤 때 스스로 업데이트한 뒤 로그인 화면을 엽니다. 넥슨플러그 보틀에는 넥슨 게임 매니저(`NGM.exe` / `NGM64.exe`)와 넥슨 한글 폰트·한국어 로캘이 함께 설치되며, `Soju.app`이 `ngm://`, `ngmj://`, `nexonplug://` 주소를 받아 Safari나 Chrome에서 넥슨 웹사이트의 게임 시작 버튼을 누르면 맥용 `nexonplug://` 링크를 Windows용 `NGM64.exe` 실행 인자로 변환해 바로 전달합니다(단, BlackCipher/NGS 등 커널 안티치트를 요구하는 게임은 온라인 대인 경기가 제한될 수 있습니다).
 
 ### GOG GALAXY
 

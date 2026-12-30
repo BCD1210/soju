@@ -26,11 +26,11 @@
 # Accessibility permission needed, nothing to install. A minimized or hidden
 # (Cmd-H) window, or one on another Space, still counts as a window.
 #
-# Usage: soju-reaper.sh <WINEPREFIX> <wineserver-path> [battlenet|steam|epic|gog|ea|rockstar|ubisoft]
+# Usage: soju-reaper.sh <WINEPREFIX> <wineserver-path> [battlenet|steam|epic|gog|ea|rockstar|ubisoft|nexon]
 #        (backgrounded by play.sh / the app bundles)
 set -u
 
-PREFIX="${1:?usage: soju-reaper.sh <WINEPREFIX> <wineserver> [battlenet|steam|epic|gog|ea|rockstar|ubisoft]}"
+PREFIX="${1:?usage: soju-reaper.sh <WINEPREFIX> <wineserver> [battlenet|steam|epic|gog|ea|rockstar|ubisoft|nexon]}"
 WINESERVER="${2:?}"
 MODE="${3:-battlenet}"
 INTERVAL=20
@@ -69,6 +69,10 @@ case "$MODE" in
   ubisoft)
     GAME_RE=''
     HELPER_RE="$(exe_re 'UplayService\.exe|UplayWebCore\.exe|UbisoftExtension\.exe|UplayCrashReporter\.exe|UpcElevationService\.exe')"
+    ;;
+  nexon)
+    GAME_RE=''
+    HELPER_RE="$(exe_re 'NexonLauncher32\.exe|NexonLauncher64\.exe|NGService\.exe|NexonLink\.exe|CrashReporter\.exe|CrashReportClient\.exe|webview-render\.exe')"
     ;;
   *)
     GAME_RE="$(exe_re 'D2R\.exe')"

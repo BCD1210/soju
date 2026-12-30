@@ -271,7 +271,7 @@ struct StoreView: View {
     private var feedGames: [FeedGameChoice] {
         var seen = Set<String>(), out: [FeedGameChoice] = []
         func add(_ id: String, _ title: String) {
-            guard id.range(of: "^(steam|battlenet|epic|gog|ea|rockstar|ubisoft|xbox|didim|goat):[A-Za-z0-9_.-]{1,80}$", options: .regularExpression) != nil,
+            guard id.range(of: "^(steam|battlenet|epic|gog|ea|rockstar|ubisoft|nexon|xbox|didim|goat):[A-Za-z0-9_.-]{1,80}$", options: .regularExpression) != nil,
                   !title.isEmpty, seen.insert(id).inserted else { return }
             out.append(FeedGameChoice(id: id, title: String(title.prefix(80))))
         }

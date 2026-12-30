@@ -51,7 +51,7 @@ elif [[ "$MODE" == epic* ]]; then
   export WINEPREFIX="${WINEPREFIX:-${SOJU_BASE:-$HOME/.battlenet-macos}/epic-bottle}"
 elif [[ "$MODE" == gog* ]]; then
   export WINEPREFIX="${WINEPREFIX:-${SOJU_BASE:-$HOME/.battlenet-macos}/gog-bottle}"
-elif [[ "$MODE" =~ ^(ea|rockstar|ubisoft)(-kill)?$ ]]; then
+elif [[ "$MODE" =~ ^(ea|rockstar|ubisoft|nexon)(-kill)?$ ]]; then
   export WINEPREFIX="${WINEPREFIX:-${SOJU_BASE:-$HOME/.battlenet-macos}/${MODE%-kill}-bottle}"
 else
   export WINEPREFIX="${WINEPREFIX:-${SOJU_BASE:-$HOME/.battlenet-macos}/bottle}"
@@ -130,9 +130,9 @@ steam_loading() {
 # engine: the CX engine plus a Mac driver and DXMT that let their browser UIs
 # present across processes (scripts/launcher-engine.sh). The others keep $ENGINE.
 case "$MODE" in
-  ea-kill|rockstar-kill|ubisoft-kill)
+  ea-kill|rockstar-kill|ubisoft-kill|nexon-kill)
     ENGINE="${SOJU_LAUNCHER_ENGINE:-${SOJU_BASE:-$HOME/.battlenet-macos}/cx26-engine-launchers}" ;;
-  ea|rockstar|ubisoft)
+  ea|rockstar|ubisoft|nexon)
     ENGINE=$(SOJU_CX_ENGINE="$ENGINE" bash "$(dirname "${BASH_SOURCE[0]}")/launcher-engine.sh") || exit 1 ;;
 esac
 
@@ -221,7 +221,7 @@ case "$MODE" in *-kill|controllers) ;; *)
 esac
 # DLSS after the keys above: its first run starts the wineserver (wine reg), and the keys are written only while
 # no server runs.
-case "$MODE" in battlenet|d2r|epic|gog|ea|rockstar|ubisoft) dlss_on ;; esac
+case "$MODE" in battlenet|d2r|epic|gog|ea|rockstar|ubisoft|nexon) dlss_on ;; esac
 
 # Preflight for the CX engine modes: without the GPTK payload, or with a
 # payload whose PE shims are missing (an engine refreshed by an older
@@ -436,6 +436,36 @@ case "$MODE" in
     exec "$ENGINE/bin/wine" "C:\\${CLIENT//\//\\}" "${@:2}"
     ;;
   ea-kill|rockstar-kill|ubisoft-kill)   # Stop everything in that launcher's bottle
+    pkill -f "soju-reaper.sh $WINEPREFIX" 2>/dev/null || true
+    "$ENGINE/bin/wineserver" -k 2>/dev/null || true
+    bottle_kill_leftovers "$WINEPREFIX" || true
+    sleep 2; [ ! -x "$SWEEP" ] || "$SWEEP"
+    ;;
+  nexon)   # Nexon Plug & Nexon Game Manager (NGM), plus ngm:// and nexonplug:// web launch
+    CLIENT='Nexon/NexonPlug/NexonPlug.exe'
+    [[ -f "$WINEPREFIX/drive_c/$CLIENT" ]] || { echo "Not installed yet, run: soju nexon-install"; exit 1; }
+    export LANG=ko_KR.UTF-8 LC_CTYPE=ko_KR.UTF-8
+    if [ -L "$WINEPREFIX/dosdevices/c:" ] && [ "$(readlink "$WINEPREFIX/dosdevices/c:")" = "../drive_c" ]; then
+      rm -f "$WINEPREFIX/dosdevices/c:"
+      ln -s "$WINEPREFIX/drive_c" "$WINEPREFIX/dosdevices/c:"
+    fi
+    pgrep -f "soju-reaper.sh $WINEPREFIX" >/dev/null 2>&1 || \
+      { [ -x "$REAPER" ] && ( "$REAPER" "$WINEPREFIX" "$ENGINE/bin/wineserver" nexon >/dev/null 2>&1 & ); }
+    if [[ "${2:-}" =~ ^(ngm|ngmj|nexonplug):// ]]; then
+      NEXON_TARGET=()
+      while IFS= read -r line; do NEXON_TARGET+=("$line"); done < <(
+        python3 "$(dirname "${BASH_SOURCE[0]}")/nexon-url.py" "$2"
+      )
+      [[ "${#NEXON_TARGET[@]}" -eq 2 ]] || exit 1
+      exec "$ENGINE/bin/wine" "${NEXON_TARGET[0]}" "${NEXON_TARGET[1]}"
+    fi
+    NEXON_ARGS=()
+    for arg in "${@:2}"; do
+      [ "$arg" = "--from-library" ] || NEXON_ARGS+=("$arg")
+    done
+    exec "$ENGINE/bin/wine" "C:\\Nexon\\NexonPlug\\NexonPlug.exe" --no-first-run --disable-gpu-sandbox ${NEXON_ARGS[@]+"${NEXON_ARGS[@]}"}
+    ;;
+  nexon-kill)   # Stop everything in the Nexon bottle
     pkill -f "soju-reaper.sh $WINEPREFIX" 2>/dev/null || true
     "$ENGINE/bin/wineserver" -k 2>/dev/null || true
     bottle_kill_leftovers "$WINEPREFIX" || true
@@ -718,5 +748,5 @@ case "$MODE" in
     for b in "$S_BASE/steam-bottle" "$S_BASE/steam-gptk-bottle"; do [ ! -d "$b" ] || bottle_kill_leftovers "$b" || true; done
     sleep 2; [ ! -x "$SWEEP" ] || "$SWEEP"
     ;;
-  *) echo "usage: play.sh [battlenet|d2r|epic|epic-kill|gog|gog-kill|ea|ea-kill|rockstar|rockstar-kill|ubisoft|ubisoft-kill|steam|kill|steam-kill]"; exit 1;;
+  *) echo "usage: play.sh [battlenet|d2r|epic|epic-kill|gog|gog-kill|ea|ea-kill|rockstar|rockstar-kill|ubisoft|ubisoft-kill|nexon|nexon-kill|steam|kill|steam-kill]"; exit 1;;
 esac

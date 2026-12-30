@@ -235,7 +235,7 @@ def why(text, found=()):
 
 
 LAUNCHER_EXE = {"battlenet": "battle.net.exe", "steam": "\\steam.exe", "epic": "epicgameslauncher.exe", "gog": "galaxyclient.exe",
-                "ea": "eadesktop.exe", "rockstar": "\\launcher.exe", "ubisoft": "upc.exe"}
+                "ea": "eadesktop.exe", "rockstar": "\\launcher.exe", "ubisoft": "upc.exe", "nexon": "nexonplug.exe"}
 
 
 def launcher_state(launcher, table=None):
@@ -328,7 +328,7 @@ def reason(started, minutes, marks, found, path, launcher="", game=""):
 
 
 STORE = {"steam": "Steam", "epic": "the Epic Games Launcher", "battlenet": "Battle.net", "gog": "GOG Galaxy",
-         "ea": "the EA app", "rockstar": "the Rockstar Games Launcher", "ubisoft": "Ubisoft Connect"}
+         "ea": "the EA app", "rockstar": "the Rockstar Games Launcher", "ubisoft": "Ubisoft Connect", "nexon": "Nexon Plug"}
 # Windows status codes a game exits with when Wine stopped it, and what they mean for the player.
 EXIT_CODES = {
     "-1073741819": "It crashed",                                                      # 0xC0000005

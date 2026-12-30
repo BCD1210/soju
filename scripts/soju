@@ -57,6 +57,9 @@ Usage:
   soju ubisoft-install Set up the Ubisoft Connect bottle
   soju ubisoft         Launch Ubisoft Connect
   soju ubisoft-kill    Stop everything in the Ubisoft Connect bottle
+  soju nexon-install   Set up the Nexon Plug & NGM bottle (launcher engine, Korean fonts & web launch)
+  soju nexon [url]     Launch Nexon Plug (or forward an ngm:// / nexonplug:// web launch URL to NGM)
+  soju nexon-kill      Stop everything in the Nexon bottle
 
   soju xbox-install   Build the Xodus backend for Xbox PC / Microsoft Store (Rust, a few minutes)
   soju xbox-login     Sign in with your Microsoft account (official page in a window)
@@ -105,7 +108,7 @@ case "${1:-}" in
   install)        shift; exec bash "$ROOT/install.sh" "$@" ;;
   epic-install)   shift; exec bash "$ROOT/scripts/create-epic-bottle.sh" "$@" ;;
   gog-install)    shift; exec bash "$ROOT/scripts/create-gog-bottle.sh" "$@" ;;
-  ea-install|rockstar-install|ubisoft-install)
+  ea-install|rockstar-install|ubisoft-install|nexon-install)
                   exec bash "$ROOT/scripts/create-launcher-bottle.sh" "${1%-install}" ;;
   steam-install)  shift; export SOJU_PLATFORMS=steam; exec bash "$ROOT/install.sh" "$@" ;;
   vr)             shift; exec python3 "$ROOT/scripts/d2r-vr.py" "$@" ;;
@@ -150,7 +153,7 @@ case "${1:-}" in
   doctor)         shift; exec bash "$ROOT/scripts/doctor.sh" "$@" ;;
   update)         shift; exec bash "$ROOT/scripts/update.sh" "$@" ;;
   uninstall)      shift; exec bash "$ROOT/scripts/uninstall.sh" "$@" ;;
-  battlenet|d2r|controllers|epic|epic-kill|gog|gog-kill|ea|ea-kill|rockstar|rockstar-kill|ubisoft|ubisoft-kill|steam|kill|steam-kill)
+  battlenet|d2r|controllers|epic|epic-kill|gog|gog-kill|ea|ea-kill|rockstar|rockstar-kill|ubisoft|ubisoft-kill|nexon|nexon-kill|steam|kill|steam-kill)
                   exec bash "$ROOT/scripts/play.sh" "$@" ;;
   -h|--help|help|"") usage ;;
   *) echo "soju: unknown command '$1'" >&2; usage >&2; exit 64 ;;
