@@ -1,0 +1,23 @@
+Guard set_fd_events() against unpolled pseudo-fds (poll_index == -1).
+
+Device handles, pipes and uninitialized sockets that have no backing Unix fd carry
+poll_index == -1. Ignore unpolled fds instead of tripping assert(poll_users[user] == fd).
+
+--- a/server/fd.c
++++ b/server/fd.c
+@@ -1662,7 +1662,14 @@
+ void set_fd_events( struct fd *fd, int events )
+ {
+     int user = fd->poll_index;
+-    assert( poll_users[user] == fd );
++    if (user < 0 || user >= nb_users || poll_users[user] != fd)
++    {
++        static int warned;
++        if (!warned++)
++            fprintf( stderr, "wineserver: set_fd_events: fd %p is not polled (index %d), ignored\n",
++                     fd, user );
++        return;
++    }
+ 
+     set_fd_epoll_events( fd, user, events );
+ 

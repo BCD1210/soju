@@ -1,14 +1,14 @@
 {
-  "version": "launcher-support-v4",
-  "url": "https://github.com/BCD1210/soju/releases/download/launcher-support-v4/soju-launcher-support-v4.tar.gz",
-  "sha256": "e1753107ad4ecf75c803332ab27a22a5e2f1350f793d9285505d0843ec4e36ec",
+  "version": "launcher-support-v5",
+  "url": "https://github.com/BCD1210/soju/releases/download/launcher-support-v5/soju-launcher-support-v5.tar.gz",
+  "sha256": "83c919d7163be05b43cfe9256df6b9ddac126978b4c12a137561a678dc9ff2c6",
   "files": {
-    "SOURCES.txt": "726ed7e76e17b774e5c7be87b229dee855e68b624f8ec172008fa05cfce31df3",
+    "SOURCES.txt": "778832da4d55784306830b8beb7165807023ffa256163ce036b3eb36353c653e",
     "dxmt/i386-windows/d3d10core.dll": "94bdcfc7efd6b88fbf77de30e99fcfa9bff75bcfcc6ffa48b02b4b5356a0a596",
     "dxmt/i386-windows/d3d11.dll": "112b3926dbc5fdda2a51bc7e664a1adc37e1af66047efa58feeed32fcb580b71",
     "dxmt/i386-windows/dxgi.dll": "4b20ab1c4c0f36ddd926ee7388db878561d4b1aedfac82a0468d3f4ca38b4747",
     "dxmt/i386-windows/winemetal.dll": "d8e4734898ab99b0499b7b049557f9ba3fcd1769445f1755ccfbad8a39d6d11b",
-    "dxmt/x86_64-unix/winemetal.so": "5a7be27d041fe553b481266abdb4c83724a76bd2d0a33f5bbde11ca29d451ff0",
+    "dxmt/x86_64-unix/winemetal.so": "dc630f784ba83eec98977c77a4f7b407eeafcb846f161328c3a5cedc2eeca264",
     "dxmt/x86_64-windows/d3d10core.dll": "46e951749ecff67dccbde5a93635c16f37ff29714a7812a46e44ae2f40989404",
     "dxmt/x86_64-windows/d3d11.dll": "cdf6484df32e005b7bec54762bf3fabc35a0fc5441e06b1f831a64e9f8604194",
     "dxmt/x86_64-windows/dxgi.dll": "e162e9d4cd827c4d3d7779302e4ba6c85d16abb518c3ef94764d98e9e8d53720",
@@ -16,7 +16,11 @@
     "licenses/DXMT.txt": "b87c35aef7b2cf14de854118ca55ce5c4b284c85b5f002421fb8d46d868c2d17",
     "licenses/LLVM.txt": "8d85c1057d742e597985c7d4e6320b015a9139385cff4cbae06ffc0ebe89afee",
     "licenses/Wine-LGPL.txt": "e237fa56668030e928551ddd60f05df5fe957f75eab874bbd017e085ed722e7c",
-    "winemac.so": "20b02decbd89add8270666247bcddd6a78a3edcebd0301969988d085b4461d51"
+    "winegstreamer/i386-windows/winegstreamer.dll": "bf99120368b3c903786d51f7ed68436e4d686d7f898fca2b14af36d8fbcf876a",
+    "winegstreamer/x86_64-unix/winegstreamer.so": "dc868937cf0ab2996921995545f0cd8a4c32c0e6d2f4f7868ac0a6f01f17866e",
+    "winegstreamer/x86_64-windows/winegstreamer.dll": "3fe55957e19864543335fbdd11f474b5d33c471362341a3a805dfe80bbdee939",
+    "winemac.so": "091f19acde50b3c8004f04f0d7f554801e3d970f70c962a6f8d65c377f51b98c",
+    "wineserver": "5dba2a7be4387da801587d964ff60b2f30305fdd813623e6d37c606b748b25e4"
   },
-  "notes": "Mac driver with Soju's remote child layers (patches/engine/0007-remote-child-layers.patch) and DXMT for the EA app, Rockstar Games Launcher and Ubisoft Connect (scripts/launcher-engine.sh). Built by scripts/build-launcher-support.sh."
+  "notes": "Mac driver (0007-remote-child-layers.patch), wineserver (0010-wineserver-fd-poll-guard.patch), winegstreamer (64/32-bit) and DXMT for the EA app, Rockstar Games Launcher, Ubisoft Connect and Nexon Plug (scripts/launcher-engine.sh). Built by scripts/build-launcher-support.sh."
 }

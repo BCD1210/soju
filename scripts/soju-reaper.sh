@@ -72,7 +72,7 @@ case "$MODE" in
     ;;
   nexon)
     GAME_RE=''
-    HELPER_RE="$(exe_re 'NexonLauncher32\.exe|NexonLauncher64\.exe|NGService\.exe|NexonLink\.exe|CrashReporter\.exe|CrashReportClient\.exe|webview-render\.exe')"
+    HELPER_RE="$(exe_re 'NexonLauncher32\.exe|NexonLauncher64\.exe|NGService\.exe|NexonLink\.exe|CrashReporter\.exe|CrashReportClient\.exe|webview-render\.exe|msedgewebview2\.exe|MicrosoftEdgeUpdate\.exe|MicrosoftEdgeUpdateCore\.exe|MicrosoftEdgeUpdateComRegisterShell64\.exe')"
     ;;
   *)
     GAME_RE="$(exe_re 'D2R\.exe')"

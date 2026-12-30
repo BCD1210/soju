@@ -509,13 +509,75 @@ class Library:
                                    install_path=item['folder'], artwork=item['artwork'], issue=None,
                                    arguments=[item['app']])
 
+    NEXON_FOLDER_CODES = {
+        'ea sports(tm) fc online': '106566',
+        'ea sports fc online': '106566',
+        'fifa online 4': '106566',
+        'azurpromilia': '2887',
+        'maplestory': '589824',
+        'maplestory worlds': '106821',
+        'suddenattack': '106503',
+        'kartrider drift': '106599',
+        'dnf': '106526',
+        'mabinogi': '74242',
+        'talesweaver': '73995',
+        'baram': '65537',
+        'elsword': '94224',
+        'closers': '106422',
+        'cyphers': '94246',
+        'csonline': '74302',
+        'crazyarcade': '65540',
+    }
+
+    @staticmethod
+    def _nexon_registry_games(system_reg: Path):
+        """Map lowercase folder names under C:\\Nexon to (gamecode, display_name) from system.reg."""
+        info = {}
+        if not system_reg.is_file():
+            return info
+        try:
+            text = system_reg.read_text(encoding='utf-8', errors='replace')
+        except OSError:
+            return info
+        section_re = re.compile(
+            r'^\[Software\\\\(?:Wow6432Node\\\\)?Microsoft\\\\Windows\\\\CurrentVersion\\\\Uninstall\\\\[^\]]+\][^\n]*\n(.*?)(?=\n\[|\Z)',
+            re.IGNORECASE | re.MULTILINE | re.DOTALL,
+        )
+        for match in section_re.finditer(text):
+            body = match.group(1)
+            loc_m = re.search(r'^"InstallLocation"="((?:[^"\\]|\\.)*)"', body, re.MULTILINE)
+            unins_m = re.search(r'^"UninstallString"="((?:[^"\\]|\\.)*)"', body, re.MULTILINE)
+            if not loc_m:
+                continue
+            raw_loc = loc_m.group(1).replace('\\\\', '\\').replace('\\"', '"').rstrip('\\')
+            folder_key = raw_loc.rsplit('\\', 1)[-1].casefold()
+            if not folder_key:
+                continue
+            code = None
+            if unins_m:
+                unins = unins_m.group(1).replace('\\"', '"').replace('\\\\', '\\')
+                cm = re.search(r'-game:(?:\'|\")?([0-9]{2,12})', unins, re.IGNORECASE)
+                if cm and cm.group(1) != '0':
+                    code = cm.group(1)
+            disp_m = re.search(r'^"DisplayName"="((?:[^"\\]|\\.)*)"', body, re.MULTILINE)
+            disp = None
+            if disp_m:
+                # Decode Wine's \xXXXX UTF-16 escapes when present
+                raw_disp = disp_m.group(1).replace('\\"', '"').replace('\\\\', '\\')
+                disp = re.sub(r'\\x([0-9a-fA-F]{4})', lambda m: chr(int(m.group(1), 16)), raw_disp).strip()
+            if code or disp:
+                info[folder_key] = (code, disp)
+        return info
+
     def nexon(self):
         # Nexon Game Manager (NGM) installs games under C:\Nexon\<GameFolder>.
-        nexon_root = self.base / self.folders['nexon'] / 'drive_c/Nexon'
+        prefix = self.base / self.folders['nexon']
+        nexon_root = prefix / 'drive_c/Nexon'
         if not nexon_root.is_dir(): return
+        reg_games = self._nexon_registry_games(prefix / 'system.reg')
         cache = self.base / 'library-artwork'
         for folder in sorted(nexon_root.iterdir(), key=lambda p: p.name.casefold()):
-            if folder.name.startswith('.') or folder.name.casefold() in ('nexonplug', 'ngm', 'common'):
+            if folder.name.startswith('.') or folder.name.casefold() in ('nexonplug', 'ngm', 'common', 'download'):
                 continue
             if not folder.is_dir() and not folder.is_symlink():
                 continue
@@ -530,9 +592,13 @@ class Library:
             uid = re.sub(r'[^A-Za-z0-9_.-]+', '_', folder.name).strip('_')[:120]
             if not uid:
                 continue
+            reg_code, reg_title = reg_games.get(folder.name.casefold(), (None, None))
+            code = reg_code or self.NEXON_FOLDER_CODES.get(folder.name.casefold())
+            title = reg_title or folder.name
+            args = [f'-gamecode:{code}', '-launchgame'] if code else ['--from-library']
             main_exe = max(exes, key=lambda p: p.stat().st_size if p.exists() else 0)
             icon = executable_icon(main_exe, cache)
-            self.add('nexon', uid, folder.name, folder, ['--from-library'], artwork=icon, ready=True)
+            self.add('nexon', uid, title, folder, args, artwork=icon, ready=True)
 
     def _load(self, game_id=None):
         self.games, self.warnings = {}, []

@@ -1,4 +1,4 @@
-"""Nexon Plug & NGM: URL protocol bridge (ngm://, ngmj://, nexonplug://), installer guards, and library scan."""
+"""Nexon Plug & NGM: URL protocol bridge (ngm://, ngmj://, nexonplug://), installer guards, offline service repair, and library scan."""
 import importlib.util
 import os
 from pathlib import Path
@@ -61,51 +61,90 @@ class NexonTests(unittest.TestCase):
             with self.assertRaises(ValueError, msg=bad):
                 nexon_url.translate_nexon_url(bad)
 
-    def test_installer_guards_and_registry_defaults(self):
+    def test_installer_guards_offline_service_repair_and_webview2_policies(self):
         self.assertEqual(install_nexon._https_url("http://platform.nexon.com/NGM/Bin/NGM64.exe"),
                          "https://platform.nexon.com/NGM/Bin/NGM64.exe")
+        self.assertEqual(install_nexon._https_url(install_nexon.WV2_BOOTSTRAP_URL, allow_microsoft=True),
+                         install_nexon.WV2_BOOTSTRAP_URL)
         with self.assertRaises(ValueError):
-            install_nexon._https_url("https://evil.example.com/NGM64.exe")
+            install_nexon._https_url(install_nexon.WV2_BOOTSTRAP_URL, allow_microsoft=False)
+        with self.assertRaises(ValueError):
+            install_nexon._https_url("https://evil.example.com/NGM64.exe", allow_microsoft=True)
+
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             with self.assertRaises(ValueError):
                 install_nexon._safe_join(root, "../outside.dll")
-            # Absolute dosdevices/c: fix prevents NGM 0-byte free space error.
             prefix = root / "nexon-bottle"
             (prefix / "drive_c").mkdir(parents=True)
             (prefix / "dosdevices").mkdir(parents=True)
             (prefix / "dosdevices/c:").symlink_to("../drive_c")
-            install_nexon.fix_dosdevices_c(prefix)
-            self.assertEqual(os.readlink(prefix / "dosdevices/c:"), str((prefix / "drive_c").resolve()))
+            # Simulate NGM re-enabling "Nexon Launcher" as Start=2 in ControlSet001
+            (prefix / "system.reg").write_text(
+                '[System\\\\ControlSet001\\\\Services\\\\Nexon Launcher] 1700000000\n'
+                '"ErrorControl"=dword:00000001\n'
+                '"Start"=dword:00000002\n\n'
+                '[System\\\\CurrentControlSet\\\\Services\\\\edgeupdate] 1700000000\n'
+                '"Start"=dword:00000002\n',
+                encoding="utf-8",
+            )
+            (prefix / "user.reg").write_text('[Software\\\\Wine]\n"Version"="win10"\n', encoding="utf-8")
 
-        # Nexon Launcher service disabled (Start=4) avoids 40s cold-start timeout; FC Online uses native d3dcompiler.
+            install_nexon.prepare_nexon_prefix_offline(prefix)
+            self.assertEqual(os.readlink(prefix / "dosdevices/c:"), str((prefix / "drive_c").resolve()))
+            sys_reg = (prefix / "system.reg").read_text(encoding="utf-8")
+            self.assertNotIn('"Start"=dword:00000002', sys_reg)
+            self.assertEqual(sys_reg.count('"Start"=dword:00000004'), 2)
+            self.assertIn('"DefaultConnectionSettings"=hex:46,00', (prefix / "user.reg").read_text(encoding="utf-8"))
+
+            # Incomplete v1 prefix must report not ready so in-place upgrade runs
+            self.assertFalse(install_nexon.is_nexon_ready(prefix))
+
         self.assertIn("[HKEY_LOCAL_MACHINE\\SYSTEM\\CurrentControlSet\\Services\\Nexon Launcher]\n\"Start\"=dword:00000004",
                       install_nexon.REGISTRY_CONTENT)
+        self.assertIn("WebView2\\AdditionalBrowserArguments", install_nexon.REGISTRY_CONTENT)
+        self.assertIn("--in-process-gpu", install_nexon.REGISTRY_CONTENT)
         self.assertIn("fczf.exe\\DllOverrides", install_nexon.REGISTRY_CONTENT)
 
-    def test_library_discovers_installed_nexon_games_and_notes_ngs(self):
+    def test_library_discovers_installed_nexon_games_and_passes_gamecode(self):
         with tempfile.TemporaryDirectory() as tmp:
             base = Path(tmp)
-            plug = base / "nexon-bottle/drive_c/Nexon/NexonPlug/NexonPlug.exe"
+            prefix = base / "nexon-bottle"
+            plug = prefix / "drive_c/Nexon/NexonPlug/NexonPlug.exe"
             plug.parent.mkdir(parents=True)
             plug.write_bytes(b"plug")
-            fc_dir = base / "nexon-bottle/drive_c/Nexon/EA SPORTS(TM) FC ONLINE"
+            fc_dir = prefix / "drive_c/Nexon/EA SPORTS(TM) FC ONLINE"
             (fc_dir / "BlackCipher").mkdir(parents=True)
             (fc_dir / "BlackCipher/BlackCipher64.aes").write_bytes(b"ngs")
             (fc_dir / "fczf.exe").write_bytes(b"MZ" + b"\0" * 128)
 
+            other_dir = prefix / "drive_c/Nexon/CustomNexonGame"
+            other_dir.mkdir(parents=True)
+            (other_dir / "game.exe").write_bytes(b"MZ" + b"\0" * 128)
+            (prefix / "system.reg").write_text(
+                '[Software\\\\Wow6432Node\\\\Microsoft\\\\Windows\\\\CurrentVersion\\\\Uninstall\\\\abc123] 1700000000\n'
+                '"DisplayName"="Custom Nexon Title"\n'
+                '"InstallLocation"="C:\\\\Nexon\\\\CustomNexonGame"\n'
+                '"UninstallString"="\\"C:\\\\Nexon\\\\CustomNexonGame\\\\NGM64.exe\\" -mode:uninstall -game:999888 -service:0"\n',
+                encoding="utf-8",
+            )
+
             lib = game_library.Library(base)
             result = lib.scan()
             games = {g["id"]: g for g in result["games"]}
-            self.assertEqual(len(games), 1)
-            fc = next(iter(games.values()))
+            self.assertEqual(len(games), 2)
+
+            fc = games["nexon:EA_SPORTS_TM_FC_ONLINE"]
             self.assertEqual(fc["platform"], "nexon")
             self.assertEqual(fc["title"], "EA SPORTS(TM) FC ONLINE")
             self.assertIsNone(fc["issue"])
             self.assertIsNone(fc["blocked"])
             self.assertIn("Nexon Game Security", fc["note"])
-            cmd = lib.command(fc["id"])
-            self.assertEqual(cmd[-2:], ["nexon", "--from-library"])
+            self.assertEqual(lib.command(fc["id"])[-3:], ["nexon", "-gamecode:106566", "-launchgame"])
+
+            custom = games["nexon:CustomNexonGame"]
+            self.assertEqual(custom["title"], "Custom Nexon Title")
+            self.assertEqual(lib.command(custom["id"])[-3:], ["nexon", "-gamecode:999888", "-launchgame"])
 
 
 if __name__ == "__main__":

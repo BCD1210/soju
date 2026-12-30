@@ -117,13 +117,14 @@ complete_gptk(){
   ENGINE="$ENGINE" SOJU_BASE="$BASE" python3 "$ROOT/scripts/fetch-gptk.py" || echo "  could not update it; games that need it may not start (soju gptk retries)"
 }
 
-# Steam game voices: Wine decodes Windows Media Audio with GStreamer, which no
-# engine ships (#94). Add the parts it needs once; a failed download is not fatal.
-if [ -f "$BASE/steam-bottle/drive_c/Program Files (x86)/Steam/steam.exe" ] && \
+# Steam & Nexon media: Wine decodes WMA voice lines and H.264/WMV video with
+# GStreamer, which no engine ships (#94). Add the parts it needs once.
+if { [ -f "$BASE/steam-bottle/drive_c/Program Files (x86)/Steam/steam.exe" ] \
+     || [ -f "$BASE/nexon-bottle/drive_c/Nexon/NexonPlug/NexonPlug.exe" ]; } && \
    ! SOJU_BASE="$BASE" python3 "$ROOT/scripts/fetch-gstreamer.py" --check; then
-  echo "  adding GStreamer for Steam game voices"
+  echo "  adding GStreamer for game audio and video"
   SOJU_BASE="$BASE" python3 "$ROOT/scripts/fetch-gstreamer.py" >/dev/null || \
-    echo "  could not add it; Steam games with WMA voices stay silent until soju update retries"
+    echo "  could not add it; games using GStreamer codecs stay silent until soju update retries"
 fi
 
 update_steam_support() {

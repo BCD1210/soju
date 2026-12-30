@@ -158,12 +158,22 @@ for l in "ea|EA app|Program Files/Electronic Arts/EA Desktop" \
       [ -f "$BASE/nexon-bottle/drive_c/ProgramData/Nexon/NGM/NGM64.exe" ] \
         && pass "Nexon Game Manager (NGM64.exe) present" \
         || warn "NGM64.exe missing from nexon-bottle (reinstall: soju nexon-install)"
+      [ -f "$BASE/nexon-bottle/drive_c/ProgramData/Nexon/NGM/SIG.exe" ] \
+        && pass "Nexon launch helper (SIG.exe) present" \
+        || warn "SIG.exe missing from nexon-bottle (upgrade: soju nexon-install)"
+      if compgen -G "$BASE/nexon-bottle/drive_c/Program Files (x86)/Microsoft/EdgeWebView/Application/*/msedgewebview2.exe" >/dev/null; then
+        pass "Microsoft Edge WebView2 Runtime present (NGM 2FA & launcher UI)"
+      else
+        warn "Microsoft Edge WebView2 Runtime missing from nexon-bottle (2FA/game start needs it: soju nexon-install)"
+      fi
+      python3 "$ROOT/scripts/fetch-gstreamer.py" --check && pass "GStreamer for Nexon game video & audio" \
+        || warn "GStreamer missing: Nexon games may fail video/codec initialization (soju nexon-install adds it)"
     fi
   else info "$name not installed (soju $id-install)"; fi
 done
 if [ "$LAUNCHERS" = 1 ]; then
   if SOJU_BASE="$BASE" python3 "$(dirname "${BASH_SOURCE[0]}")/fetch-launcher-support.py" --check; then
-    pass "Launcher components (Mac driver + DXMT for EA, Rockstar, Ubisoft)"
+    pass "Launcher components (Mac driver + wineserver + winegstreamer + DXMT)"
   else
     info "Launcher components not downloaded yet (they are fetched when one of these launchers starts)"
   fi

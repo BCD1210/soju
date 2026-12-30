@@ -21,7 +21,10 @@ class LauncherTests(unittest.TestCase):
         m = json.loads((ROOT / "resources/launcher-support.json").read_text())
         self.assertTrue(m["url"].startswith("https://github.com/BCD1210/soju/releases/download/" + m["version"] + "/"))
         self.assertRegex(m["sha256"], r"^[0-9a-f]{64}$")
-        for name in ("winemac.so", "dxmt/x86_64-unix/winemetal.so", "SOURCES.txt"):
+        for name in ("winemac.so", "wineserver", "winegstreamer/x86_64-unix/winegstreamer.so",
+                     "winegstreamer/x86_64-windows/winegstreamer.dll",
+                     "winegstreamer/i386-windows/winegstreamer.dll",
+                     "dxmt/x86_64-unix/winemetal.so", "SOURCES.txt"):
             self.assertIn(name, m["files"])
         for arch in ("x86_64-windows", "i386-windows"):
             for dll in ("d3d10core", "d3d11", "dxgi", "winemetal"):

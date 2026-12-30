@@ -175,7 +175,15 @@ export WINE_SIMULATE_WRITECOPY=1
 export CX_ACTIVE_GRAPHICS_BACKEND=d3dmetal
 export CX_GRAPHICS_BACKEND=d3dmetal
 export CX_APPLEGPTK_LIBD3DSHARED_PATH="$ENGINE/lib/external/libd3dshared.dylib"
-export DYLD_FALLBACK_LIBRARY_PATH="$ENGINE/lib:/usr/lib"
+CX_GST="${SOJU_BASE:-$HOME/.battlenet-macos}/gstreamer"
+if [ -f "$CX_GST/.soju-gstreamer" ]; then
+  export DYLD_FALLBACK_LIBRARY_PATH="$ENGINE/lib:$CX_GST/lib:/usr/lib"
+  export GST_PLUGIN_SYSTEM_PATH_1_0="$CX_GST/lib/gstreamer-1.0"
+  export GST_PLUGIN_SCANNER_1_0="$CX_GST/libexec/gstreamer-1.0/gst-plugin-scanner"
+  export GST_REGISTRY_1_0="$CX_GST/registry.x86_64.bin"
+else
+  export DYLD_FALLBACK_LIBRARY_PATH="$ENGINE/lib:/usr/lib"
+fi
 
 # Agent signature-check fix: sync the signed exe into each versioned subfolder
 BN="$WINEPREFIX/drive_c/Program Files (x86)/Battle.net"
@@ -219,6 +227,16 @@ case "$MODE" in *-kill|controllers) ;; *)
     fi
   fi ;;
 esac
+# NGM re-registers "Nexon Launcher" as an auto-start Windows service on every run,
+# which otherwise stalls the next cold Wine boot until ServicesPipeTimeout expires.
+# Disable it offline (along with EdgeUpdate and WPAD proxy auto-detect) while no
+# wineserver is up, before dlss_on boots the prefix.
+if [ "$MODE" = nexon ] && [ -d "$WINEPREFIX/drive_c" ]; then
+  srv="$(prefix_server_dir || true)"
+  if [ -z "$srv" ] || [ ! -S "$srv/socket" ]; then
+    python3 "$(dirname "${BASH_SOURCE[0]}")/install-nexon.py" --prepare-offline "$WINEPREFIX" 2>/dev/null || true
+  fi
+fi
 # DLSS after the keys above: its first run starts the wineserver (wine reg), and the keys are written only while
 # no server runs.
 case "$MODE" in battlenet|d2r|epic|gog|ea|rockstar|ubisoft|nexon) dlss_on ;; esac
@@ -445,10 +463,16 @@ case "$MODE" in
     CLIENT='Nexon/NexonPlug/NexonPlug.exe'
     [[ -f "$WINEPREFIX/drive_c/$CLIENT" ]] || { echo "Not installed yet, run: soju nexon-install"; exit 1; }
     export LANG=ko_KR.UTF-8 LC_CTYPE=ko_KR.UTF-8
+    export WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS="--use-gl=swiftshader --use-angle=swiftshader --in-process-gpu --no-sandbox --disable-gpu-sandbox"
+    if ! python3 "$(dirname "${BASH_SOURCE[0]}")/install-nexon.py" --check "$WINEPREFIX" 2>/dev/null; then
+      echo "Updating Nexon Plug & NGM components (WebView2, SIG, GStreamer; installed games are kept)…"
+      WINEPREFIX="$WINEPREFIX" bash "$(dirname "${BASH_SOURCE[0]}")/create-launcher-bottle.sh" nexon
+    fi
     if [ -L "$WINEPREFIX/dosdevices/c:" ] && [ "$(readlink "$WINEPREFIX/dosdevices/c:")" = "../drive_c" ]; then
       rm -f "$WINEPREFIX/dosdevices/c:"
       ln -s "$WINEPREFIX/drive_c" "$WINEPREFIX/dosdevices/c:"
     fi
+    ENGINE="$ENGINE" bash "$(dirname "${BASH_SOURCE[0]}")/no-proxy-autodetect.sh" || true
     pgrep -f "soju-reaper.sh $WINEPREFIX" >/dev/null 2>&1 || \
       { [ -x "$REAPER" ] && ( "$REAPER" "$WINEPREFIX" "$ENGINE/bin/wineserver" nexon >/dev/null 2>&1 & ); }
     if [[ "${2:-}" =~ ^(ngm|ngmj|nexonplug):// ]]; then
