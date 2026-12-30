@@ -13,7 +13,7 @@ import { readJson } from "./json-guard.js";
 const json = (body, status = 200, extra = {}) => new Response(JSON.stringify(body), {
   status, headers: { "content-type": "application/json", "cache-control": "no-store", ...extra },
 });
-const LAUNCHERS = new Set(["battlenet", "steam", "epic", "gog", "ea", "rockstar", "ubisoft", "xbox", "didim"]);
+const LAUNCHERS = new Set(["battlenet", "steam", "epic", "gog", "ea", "rockstar", "ubisoft", "nexon", "xbox", "didim"]);
 const SCHEMA = [
   "CREATE TABLE IF NOT EXISTS plays (install TEXT NOT NULL, game TEXT NOT NULL, title TEXT, launcher TEXT, minutes INTEGER NOT NULL DEFAULT 0, sessions INTEGER NOT NULL DEFAULT 0, mac TEXT, chip TEXT, macos TEXT, soju TEXT, updated TEXT, PRIMARY KEY (install, game))",
   "CREATE TABLE IF NOT EXISTS hits (address TEXT NOT NULL, hour INTEGER NOT NULL, n INTEGER NOT NULL, PRIMARY KEY (address, hour))",

@@ -33,7 +33,7 @@ export const NICK = /^[a-z][a-z0-9_]{2,19}$/;
 // Names that would read as the house speaking, whatever is added around them.
 const HOUSE = /^(didim|soju)|official|admin|staff|moderator/;
 const RESERVED = new Set(["didim", "didimlabs", "didim_labs", "soju", "goat", "admin", "administrator", "operator", "official", "support", "staff", "team", "news", "system", "moderator", "mod", "null", "undefined", "anonymous", "everyone"]);
-const GAME = /^(steam|battlenet|epic|gog|ea|rockstar|ubisoft|xbox|didim|goat):[A-Za-z0-9_.-]{1,80}$/;
+const GAME = /^(steam|battlenet|epic|gog|ea|rockstar|ubisoft|nexon|xbox|didim|goat):[A-Za-z0-9_.-]{1,80}$/;
 const SCHEMA = [
   "CREATE TABLE IF NOT EXISTS accounts (email TEXT PRIMARY KEY, nick TEXT UNIQUE, created INTEGER NOT NULL)",
   "CREATE TABLE IF NOT EXISTS tokens (hash TEXT PRIMARY KEY, email TEXT NOT NULL, created INTEGER NOT NULL)",
