@@ -76,7 +76,7 @@ show_running_steam() (
   [ -x "$engine/bin/wine" ] || exit 1
   soju_steam_webhelper --reopen || exit 2
   export WINEDEBUG=-all WINE_NO_DOCK_ICON="steam.exe;steamservice.exe"
-  open=("$engine/bin/wine" 'C:\Program Files (x86)\Steam\steam.exe' -ifrunning steam://open/main)
+  open=("$engine/bin/wine" 'C:\Program Files (x86)\Steam\steam.exe' -ifrunning steam://open/main "$@")
   # Watch while Wine is delivering Open, too. Keep both deliveries on the
   # same engine. Only failure of the first request can mean Steam has exited.
   if [ -x "${SOJU_STEAM_STARTUP:-}" ]; then
@@ -91,10 +91,10 @@ show_running_steam() (
   fi
   exit 0
 )
-# Show must never start a second client. Only a plain Open can fall through
-# to a cold launch. Game requests and other Steam arguments keep their path.
-if [[ "$MODE" == steam-show || ( "$MODE" == steam && $# == 1 ) ]]; then
-  show_running_steam && exit 0
+# Show must never start a second client. Only a plain Open or game install URL
+# can fall through to a cold launch. Game launch requests keep their watch path.
+if [[ "$MODE" == steam-show || ( "$MODE" == steam && ( $# == 1 || ( $# == 2 && "$2" =~ ^steam://install/[0-9]+$ ) ) ) ]]; then
+  show_running_steam "${@:2}" && exit 0
   status=$?
   # A failed display repair (2) must not start a second client.
   if [ "$MODE" = steam-show ] || [ "$status" != 1 ]; then exit "$status"; fi
@@ -107,7 +107,7 @@ case "$MODE" in *-kill|kill|controllers) ;; *) python3 "$(dirname "${BASH_SOURCE
 # Bash defers TERM until setup returns. After exec, the same PID is just this
 # launch's Wine client. No bottle-wide shutdown or long-lived wrapper needed.
 unset SOJU_STEAM_PROGRESS
-if [[ "$MODE" == steam && $# == 1 && -x "${SOJU_STEAM_STARTUP:-}" ]] &&
+if [[ "$MODE" == steam && ( $# == 1 || ( $# == 2 && "$2" =~ ^steam://install/[0-9]+$ ) ) && -x "${SOJU_STEAM_STARTUP:-}" ]] &&
    SOJU_STEAM_PROGRESS=$(mktemp "${TMPDIR:-/tmp}/soju-steam.XXXXXXXX"); then
   export SOJU_STEAM_PROGRESS
   trap 'rm -f "$SOJU_STEAM_PROGRESS"' EXIT

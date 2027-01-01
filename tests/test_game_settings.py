@@ -75,6 +75,17 @@ class MissingLauncherTests(unittest.TestCase):
         self.assertIn('Button("Open Stores") { model.libraryIssue = nil; selected = nil; page = "accounts" }', library)
         self.assertIn("is not installed in Soju yet. Open Stores and press Install", (ROOT / "app/Accounts.swift").read_text())
 
+    def test_missing_launcher_offers_direct_install_after_sheet_dismissal(self):
+        library = (ROOT / "app/Library.swift").read_text()
+        accounts = (ROOT / "app/Accounts.swift").read_text()
+        soju = (ROOT / "app/Soju.swift").read_text()
+        self.assertIn('Button("Install " + launcher.title)', library)
+        self.assertIn('model.run(["install", launcher.rawValue]', library)
+        self.assertIn("DispatchQueue.main.asyncAfter(deadline: .now() + 0.32)", library)
+        self.assertIn("missingLauncher = game.platform", accounts)
+        self.assertIn("if game.platform == .steam { activateSteamWindow() }", accounts)
+        self.assertIn("Self.failureSummary(from: self.log)", soju)
+
 
 if __name__ == "__main__":
     unittest.main()

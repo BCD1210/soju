@@ -169,7 +169,7 @@ reap_orphans() {
 # keeps 1x1 fully transparent placeholder windows for every process, which do
 # not count. Prints nothing (and the caller skips the round) if the query fails.
 window_pids() {
-  /usr/bin/python3 - <<'PY'
+  python3 - <<'PY'
 import ctypes, sys
 try:
     cg = ctypes.CDLL("/System/Library/Frameworks/CoreGraphics.framework/CoreGraphics")

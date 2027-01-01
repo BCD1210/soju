@@ -8,8 +8,11 @@ private extension SteamWindow {
         let env = ProcessInfo.processInfo.environment
         guard let script = env["STEAM_REPAIR"], let wrapper = env["STEAM_WRAPPER"] else { return }
         let task = Process()
-        task.executableURL = URL(fileURLWithPath: "/usr/bin/python3")
-        task.arguments = [script, directory.path, wrapper, "--reopen"]
+        var childEnv = env
+        childEnv["PATH"] = "/opt/homebrew/bin:/usr/local/bin:/Library/Frameworks/Python.framework/Versions/Current/bin:/usr/bin:/bin"
+        task.executableURL = URL(fileURLWithPath: "/usr/bin/env")
+        task.arguments = ["python3", script, directory.path, wrapper, "--reopen"]
+        task.environment = childEnv
         task.standardOutput = FileHandle.standardError  // stdout is reserved for cancellation.
         try? task.run()
     }

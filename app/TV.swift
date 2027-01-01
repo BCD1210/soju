@@ -135,7 +135,7 @@ struct TVView: View {
         process.executableURL = URL(fileURLWithPath: "/usr/bin/env")
         process.arguments = ["python3", model.root.appendingPathComponent("scripts/stream_tv.py").path, "status"]
         var environment = ProcessInfo.processInfo.environment
-        environment["PATH"] = "/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin"
+        environment["PATH"] = "/opt/homebrew/bin:/usr/local/bin:/Library/Frameworks/Python.framework/Versions/Current/bin:/usr/bin:/bin"
         process.environment = environment
         let pipe = Pipe()
         process.standardOutput = pipe

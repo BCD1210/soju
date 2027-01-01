@@ -330,7 +330,13 @@ struct LibraryView: View {
         .sheet(item: $selected) { game in detail(game) }
         .sheet(item: $vrGame) { game in D2RVRSheet(model: model, game: game, close: { vrGame = nil }) }
         .sheet(isPresented: $showDiagnostics) { diagnostics }
-        .alert(model.issueTitle, isPresented: Binding(get: { model.libraryIssue != nil }, set: { if !$0 { model.libraryIssue = nil; model.issueTitle = "Game needs attention" } })) {
+        .alert(model.issueTitle, isPresented: Binding(get: { model.libraryIssue != nil }, set: { if !$0 { model.libraryIssue = nil; model.missingLauncher = nil; model.issueTitle = "Game needs attention" } })) {
+            if let launcher = model.missingLauncher, launcher.supportedHere, !model.installed.contains(launcher) {
+                Button("Install " + launcher.title) {
+                    model.missingLauncher = nil; model.libraryIssue = nil; selected = nil
+                    model.run(["install", launcher.rawValue], title: "Installing " + launcher.title + "…")
+                }
+            }
             // A launcher that is not installed yet: take the player to where it is installed.
             if model.libraryIssue?.contains("Stores") == true {
                 Button("Open Stores") { model.libraryIssue = nil; selected = nil; page = "accounts" }
@@ -339,6 +345,7 @@ struct LibraryView: View {
             Button("Ask on Discord") { model.libraryIssue = nil; NSWorkspace.shared.open(SojuModel.discord) }
             Button("OK", role: .cancel) { model.libraryIssue = nil }
         } message: { Text(model.libraryIssue ?? "") }
+        .onChange(of: model.libraryIssue) { if model.libraryIssue == nil { model.missingLauncher = nil } }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
             model.refresh(); model.refreshLibrary()
         }
@@ -720,7 +727,9 @@ struct LibraryView: View {
                 } else if !game.downloadBlocked {
                     Button(primaryTitle(game)) {
                         selected = nil
-                        if game.isInstalled { model.play(game) } else { model.installOwnedGame(game) }
+                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.32) {
+                            if game.isInstalled { model.play(game) } else { model.installOwnedGame(game) }
+                        }
                     }
                         .buttonStyle(.borderedProminent).tint(green).keyboardShortcut(.defaultAction)
                         .disabled(model.busy || model.launchIssue(for: game) != nil || model.launchingGames.contains(game.id))

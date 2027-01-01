@@ -659,6 +659,99 @@ class DownloadCheckTests(unittest.TestCase):
         self.assertIn("token expired", str(ctx.exception))
 
 
+class DesktopInstallDependencyTests(unittest.TestCase):
+    def make_sandbox(self, with_python=True, clt_ok=True):
+        import sys
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        d = Path(temp.name)
+        root = d / "root"
+        base = d / "base"
+        bins = d / "bins"
+        (root / "scripts").mkdir(parents=True)
+        bins.mkdir()
+        (root / "scripts/desktop-action.sh").write_text((ROOT / "scripts/desktop-action.sh").read_text())
+        install_sh = root / "install.sh"
+        install_sh.write_text('#!/usr/bin/env bash\nprintf "installed:%s\\n" "$SOJU_PLATFORMS"\n')
+        install_sh.chmod(0o755)
+        for tool in ("/bin/bash", "/bin/mkdir", "/usr/bin/tr", "/usr/bin/printf", "/usr/bin/dirname", "/usr/bin/ditto"):
+            if Path(tool).exists():
+                (bins / Path(tool).name).symlink_to(tool)
+        if with_python:
+            (bins / "python3").symlink_to(sys.executable)
+        clt_calls = d / "clt-calls"
+        xc = bins / "xcode-select"
+        xc.write_text(
+            "#!/bin/bash\n"
+            f'printf "%s\\n" "$*" >> {shlex.quote(str(clt_calls))}\n'
+            f'if [ "$1" = -p ]; then exit {"0" if clt_ok else "2"}; fi\n'
+            "exit 0\n"
+        )
+        xc.chmod(0o755)
+        return d, root, base, bins, clt_calls
+
+    def run_install(self, root, base, bins, platforms, extra_env=None):
+        env = {
+            "HOME": str(base / "home"),
+            "SOJU_BASE": str(base),
+            "SOJU_NO_CLT_PROMPT": "1",
+            "PATH": str(bins),
+        }
+        if extra_env:
+            env.update(extra_env)
+        return subprocess.run(
+            ["/bin/bash", str(root / "scripts/desktop-action.sh"), "install", platforms],
+            env=env,
+            capture_output=True,
+            text=True,
+            timeout=15,
+        )
+
+    def test_steam_and_prebuilt_launchers_do_not_require_homebrew(self):
+        _, root, base, bins, _ = self.make_sandbox(with_python=True, clt_ok=False)
+        for platform in ("steam", "battlenet", "ea", "rockstar", "ubisoft", "nexon"):
+            with self.subTest(platform=platform):
+                res = self.run_install(root, base, bins, platform)
+                self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
+                self.assertIn(f"installed:{platform}", res.stdout)
+
+    def test_epic_gog_and_xbox_only_require_brew_when_build_outputs_are_missing(self):
+        _, root, base, bins, _ = self.make_sandbox(with_python=True, clt_ok=True)
+        for platform in ("epic", "gog"):
+            res = self.run_install(root, base, bins, platform)
+            self.assertNotEqual(res.returncode, 0)
+            self.assertIn("Install Homebrew from https://brew.sh", res.stdout)
+            helper = base / f"{platform}-support/soju-{platform}-restore.exe"
+            helper.parent.mkdir(parents=True, exist_ok=True)
+            helper.write_bytes(b"MZ")
+            ok = self.run_install(root, base, bins, platform)
+            self.assertEqual(ok.returncode, 0, ok.stdout + ok.stderr)
+            self.assertIn(f"installed:{platform}", ok.stdout)
+
+        res_xbox = self.run_install(root, base, bins, "xbox")
+        self.assertNotEqual(res_xbox.returncode, 0)
+        self.assertIn("Install Homebrew from https://brew.sh", res_xbox.stdout)
+        xodus = base / "xodus/bin/xodus"
+        xodus.parent.mkdir(parents=True, exist_ok=True)
+        xodus.write_text("#!/bin/bash\nexit 0\n")
+        xodus.chmod(0o755)
+        ok_xbox = self.run_install(root, base, bins, "xbox")
+        self.assertEqual(ok_xbox.returncode, 0, ok_xbox.stdout + ok_xbox.stderr)
+        self.assertIn("installed:xbox", ok_xbox.stdout)
+
+    def test_missing_python3_prompts_for_command_line_tools_unless_suppressed(self):
+        _, root, base, bins, clt_calls = self.make_sandbox(with_python=False, clt_ok=False)
+        quiet = self.run_install(root, base, bins, "steam", {"SOJU_NO_CLT_PROMPT": "1"})
+        self.assertNotEqual(quiet.returncode, 0)
+        self.assertIn("Install Apple's Command Line Tools first", quiet.stdout)
+        self.assertFalse(clt_calls.exists())
+
+        prompted = self.run_install(root, base, bins, "steam", {"SOJU_NO_CLT_PROMPT": "0"})
+        self.assertNotEqual(prompted.returncode, 0)
+        self.assertIn("Install Apple's Command Line Tools first", prompted.stdout)
+        self.assertIn("--install", clt_calls.read_text().splitlines())
+
+
 if __name__ == "__main__":
     unittest.main()
 

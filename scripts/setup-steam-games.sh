@@ -112,7 +112,7 @@ printf 'Preparing the Soju Steam runtime (existing Wine app is preserved)\n'
 # other volumes. Preserve wine.inf's timestamp so wineboot sees the same build.
 cp -Rcp "$SOURCE/." "$NEW/"
 if [ "${1:-}" != --repair ] && [ "$SOURCE" = "$TARGET" ] && [ ! -L "$SOURCE" ]; then
-  /usr/bin/python3 "$ROOT/scripts/steam-reuse.py" "$SOURCE" "$NEW"
+  "$SOJU_SYS_PYTHON" "$ROOT/scripts/steam-reuse.py" "$SOURCE" "$NEW"
 fi
 WAPP="$NEW"
 WLIB="$WAPP/lib/wine"
@@ -231,7 +231,7 @@ if [ -f "$WAPP/share/wine/nls/icudtl.dat" ]; then
 fi
 for D in d3d11 dxgi d3d10core; do
   cp -f "$WLIB/x86_64-windows/$D.dll.vanilla" "$B/system32/$D.dll"
-  /usr/bin/python3 - "$B/system32/$D.dll" <<'EOF'
+  "$SOJU_SYS_PYTHON" - "$B/system32/$D.dll" <<'EOF'
 import sys
 p = sys.argv[1]; d = open(p,'rb').read()
 m = b'Wine builtin DLL'
@@ -268,7 +268,7 @@ echo "==> 5/5 Removing the fullscreen-forcing AppCompat token (allows windowed m
 # Any reg adds above leave a wineserver up with a dirty HKCU; it rewrites
 # user.reg when it exits, which would undo an edit made now. Wait for it.
 "$WAPP/bin/wineserver" -w 2>/dev/null || true
-/usr/bin/python3 - "$WINEPREFIX/user.reg" <<'EOF'
+"$SOJU_SYS_PYTHON" - "$WINEPREFIX/user.reg" <<'EOF'
 import sys
 p = sys.argv[1]
 d = open(p, encoding='utf-8', errors='surrogateescape').read()

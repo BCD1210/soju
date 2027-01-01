@@ -7,7 +7,9 @@ export SOJU_BASE="$BASE"
 ACTION="${1:-}"; shift || true
 case "$ACTION" in
   service) exec python3 "$ROOT/scripts/library-service.py" "$@" ;;
-  game-install) exec python3 "$ROOT/scripts/game-library.py" install "${1:?Choose a game}" ;;
+  game-install)
+    export SOJU_STEAM_STARTUP="$ROOT/tools/steam-startup"
+    exec python3 "$ROOT/scripts/game-library.py" install "${1:?Choose a game}" ;;
   library) exec python3 "$ROOT/scripts/game-library.py" list "$@" ;;
   game) exec python3 "$ROOT/scripts/game-library.py" launch "${1:?Choose a game}" ;;
   game-doctor) exec python3 "$ROOT/scripts/game-library.py" diagnose "${1:?Choose a game}" ;;
@@ -63,10 +65,33 @@ case "$ACTION" in
       *) echo "Unknown Xbox action."; exit 64 ;; esac ;;
   install)
     export SOJU_PLATFORMS="${1:?Choose at least one launcher}"
-    if ! xcode-select -p >/dev/null 2>&1; then
-      echo "Install Apple's Command Line Tools first: xcode-select --install"; exit 1
+    NEEDS_CLT=0; NEEDS_BREW=0
+    for p in $(printf '%s' "$SOJU_PLATFORMS" | tr ',' ' '); do
+      case "$p" in
+        xbox)
+          NEEDS_CLT=1
+          if [ ! -x "$BASE/xodus/bin/xodus" ]; then
+            PATH="$HOME/.cargo/bin:/opt/homebrew/opt/rustup/bin:$PATH" command -v rustup >/dev/null 2>&1 && \
+              command -v protoc >/dev/null 2>&1 || NEEDS_BREW=1
+          fi ;;
+        epic|gog)
+          if [ ! -s "$BASE/$p-support/soju-$p-restore.exe" ] && ! command -v x86_64-w64-mingw32-gcc >/dev/null 2>&1; then
+            NEEDS_BREW=1
+          fi ;;
+      esac
+    done
+    have_python3() {
+      local py
+      py=$(command -v python3 2>/dev/null) || return 1
+      if [ "$py" = /usr/bin/python3 ] && ! xcode-select -p >/dev/null 2>&1; then return 1; fi
+      "$py" -c 'import sys' >/dev/null 2>&1
+    }
+    if ! have_python3 || { [ "$NEEDS_CLT" = 1 ] && ! xcode-select -p >/dev/null 2>&1; }; then
+      [ "${SOJU_NO_CLT_PROMPT:-0}" = 1 ] || xcode-select --install >/dev/null 2>&1 || true
+      echo "Install Apple's Command Line Tools first: click Install in the macOS prompt (or run xcode-select --install), then retry."
+      exit 1
     fi
-    if ! command -v brew >/dev/null; then
+    if [ "$NEEDS_BREW" = 1 ] && ! command -v brew >/dev/null 2>&1; then
       echo "Install Homebrew from https://brew.sh, then retry."; exit 1
     fi
     # Shortcuts point at a stable managed copy even if the downloaded app moves.

@@ -13,6 +13,17 @@ STEAM_SUPPORT="$SOJU_STEAM_BASE/steam-support"
 if [ -d "$STEAM_SUPPORT/prebuilt" ]; then STEAM_SUPPORT="$STEAM_SUPPORT/prebuilt"; fi
 STEAM_WRAPPER="$STEAM_SUPPORT/steamwebhelper-wrapper.exe"
 STEAM_REPAIR="$(dirname "${BASH_SOURCE[0]}")/steam-webhelper.py"
+if [ -z "${SOJU_SYS_PYTHON:-}" ]; then
+  SOJU_SYS_PYTHON=python3
+  for _soju_py in /opt/homebrew/bin/python3 /usr/local/bin/python3 \
+    /Library/Frameworks/Python.framework/Versions/Current/bin/python3; do
+    if [ -x "$_soju_py" ]; then SOJU_SYS_PYTHON="$_soju_py"; break; fi
+  done
+  if [ "$SOJU_SYS_PYTHON" = python3 ] && [ -x /usr/bin/python3 ] && xcode-select -p >/dev/null 2>&1; then
+    SOJU_SYS_PYTHON=/usr/bin/python3
+  fi
+  unset _soju_py
+fi
 
 # Updates can replace the display wrapper while the client stays open. The
 # normal case just compares the small wrappers and leaves the bottle alone.
@@ -23,7 +34,7 @@ soju_steam_webhelper() {
     [ -f "$dir/steamwebhelper.exe" ] || [ -f "$dir/steamwebhelper_real.exe" ] || continue
     [ -s "$STEAM_WRAPPER" ] || { echo "Steam display support missing. Run soju steam-install." >&2; return 1; }
     if [ ! -s "$dir/steamwebhelper_real.exe" ] || ! cmp -s "$STEAM_WRAPPER" "$dir/steamwebhelper.exe"; then
-      /usr/bin/python3 "$STEAM_REPAIR" "$steam" "$STEAM_WRAPPER" "$@"
+      "$SOJU_SYS_PYTHON" "$STEAM_REPAIR" "$steam" "$STEAM_WRAPPER" "$@"
       return $?
     fi
   done
@@ -70,5 +81,5 @@ soju_steam_prefix_idle() {
 # When idle, avoid starting Wine just to reapply settings already in user.reg.
 soju_steam_registry_matches() {
   soju_steam_prefix_idle || return 1
-  /usr/bin/python3 "$(dirname "${BASH_SOURCE[0]}")/steam-registry.py" "$WINEPREFIX/user.reg" "$@"
+  "$SOJU_SYS_PYTHON" "$(dirname "${BASH_SOURCE[0]}")/steam-registry.py" "$WINEPREFIX/user.reg" "$@"
 }

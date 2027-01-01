@@ -29,7 +29,7 @@ enum ServiceBridge {
             guard inputData.count <= 8 * 1024 * 1024 else { throw ServiceFailure(message: "Account settings are too large.") }
             p.executableURL = URL(fileURLWithPath: "/usr/bin/env")
             p.arguments = ["python3", root.appendingPathComponent("scripts/library-service.py").path] + args
-            p.environment = ["PATH": "/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin", "HOME": FileManager.default.homeDirectoryForCurrentUser.path,
+            p.environment = ["PATH": "/opt/homebrew/bin:/usr/local/bin:/Library/Frameworks/Python.framework/Versions/Current/bin:/usr/bin:/bin", "HOME": FileManager.default.homeDirectoryForCurrentUser.path,
                              "SOJU_BASE": base.path, "PYTHONIOENCODING": "utf-8", "PYTHONDONTWRITEBYTECODE": "1"]
             p.standardInput = pipe; p.standardOutput = output; p.standardError = FileHandle.nullDevice
             p.terminationHandler = { process in
@@ -184,8 +184,14 @@ extension SojuModel {
                 + ". Update macOS in System Settings › General › Software Update, or play Epic Games, GOG, Battle.net or Xbox PC games, which work on this Mac."
             return
         }
-        if !installed.contains(game.platform) { libraryIssue = game.platform.title + " is not installed in Soju yet. Open Stores and press Install next to " + game.platform.title + ", then come back to this game."; return }
+        if !installed.contains(game.platform) {
+            issueTitle = game.platform.title + " is not installed yet"
+            missingLauncher = game.platform
+            libraryIssue = game.platform.title + " is not installed in Soju yet. Open Stores and press Install next to " + game.platform.title + ", then come back to this game."
+            return
+        }
         if game.platform == .xbox { download(game); return }
+        if game.platform == .steam { activateSteamWindow() }
         // Non-Xbox installs open the store's own launcher, which stays alive until the player quits it.
         // Using run() here would keep Soju busy with raw Wine output for as long as that launcher stays open.
         do {
@@ -341,12 +347,17 @@ struct AccountsView: View {
     private func summary(_ platform: Launcher) -> AccountSummary? { model.accountSummaries.first { $0.platform == platform } }
     private func installedGames(_ platform: Launcher) -> Int { model.games.filter { $0.platform == platform && $0.isInstalled }.count }
     private func working(_ platform: Launcher) -> Bool {
-        lastAction == platform && (lastWasTask ? model.busy : model.accountBusy)
+        if lastAction == platform { return lastWasTask ? model.busy : model.accountBusy }
+        return lastAction == nil && model.taskLauncher == platform && model.busy
     }
     private func note(_ platform: Launcher) -> String {
-        guard lastAction == platform else { return "" }
-        if lastWasTask { return model.busy || model.failed ? model.activity : "" }
-        return model.accountMessage
+        if lastAction == platform {
+            return lastWasTask ? (model.busy || model.failed ? model.activity : "") : model.accountMessage
+        }
+        if lastAction == nil && model.taskLauncher == platform {
+            return model.busy || model.failed ? model.activity : ""
+        }
+        return ""
     }
     private func task(_ platform: Launcher, _ args: [String], _ title: String) {
         lastAction = platform; lastWasTask = true
@@ -708,7 +719,9 @@ struct AccountsView: View {
                     Text(verbatim: status).font(.system(size: 13)).foregroundStyle(.secondary).lineLimit(2)
                 }
                 if !note.isEmpty {
-                    Text(verbatim: note).font(.system(size: 13)).textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
+                    Text(verbatim: note).font(.system(size: 13))
+                        .foregroundStyle(model.failed && note == model.activity ? Color.orange : Color.primary)
+                        .textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
                 }
             }
             Spacer(minLength: 8)

@@ -156,6 +156,26 @@ exit "$UPDATE"
         self.env["RESULT"] = "1"
         self.assertEqual(self.action("show-steam"), (1, self.expected))
 
+    def test_game_install_url_reuses_running_steam_and_wires_startup_helper(self):
+        self.server.bind(str(self.base / "socket"))
+        helper = self.base / "tools/steam-startup"
+        executable(helper, '[[ "$1" == --reopen ]] && echo retry\n')
+        self.env["SOJU_STEAM_STARTUP"] = str(helper)
+        for engine in ("wine", "cx26-engine-steam", "launcher engine"):
+            if engine != "wine":
+                self.install(engine, "steam-gptk-bottle")
+            code, calls = self.action("steam", "steam://install/3679080", script="play.sh")
+            self.assertEqual(code, 0)
+            self.assertEqual(calls, [*self.expected, "steam://install/3679080"] * 2)
+
+        # desktop-action.sh game-install exports SOJU_STEAM_STARTUP to game-library.py.
+        self.env.pop("SOJU_STEAM_STARTUP", None)
+        executable(self.base / "python3", 'printf "%s\\n" "${SOJU_STEAM_STARTUP:-missing}" "$@" >> "$SOJU_BASE/calls"\n')
+        code, calls = self.action("game-install", "steam:3679080")
+        self.assertEqual(code, 0)
+        self.assertEqual(calls[0], str(self.base / "tools/steam-startup"))
+        self.assertEqual(calls[-2:], ["install", "steam:3679080"])
+
     def webhelper(self, bottle="steam-bottle", version="cef.win64"):
         folder = self.base / bottle / "drive_c/Program Files (x86)/Steam/bin/cef" / version
         folder.mkdir(parents=True, exist_ok=True)

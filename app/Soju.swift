@@ -163,6 +163,7 @@ struct SojuLogo: View {
             guard installed.contains(.nexon) else {
                 requestedPage = "accounts"
                 issueTitle = "Nexon Plug is not installed"
+                missingLauncher = .nexon
                 libraryIssue = "Install Nexon Plug in Stores first, then click Game Start on the Nexon website again."
                 return
             }
@@ -194,6 +195,8 @@ struct SojuLogo: View {
     var stoppingDownloads: Set<String> = []
     @Published var signInTask: Process?
     @Published var issueTitle = "Game needs attention"
+    @Published var missingLauncher: Launcher?
+    @Published var taskLauncher: Launcher?
     let base = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".battlenet-macos")
     let root = Bundle.main.resourceURL!.appendingPathComponent("soju")
     /// Apple's Metal HUD (frame rate) in games; play.sh reads the file at launch.
@@ -333,7 +336,7 @@ struct SojuLogo: View {
         p.arguments = [root.appendingPathComponent("scripts/desktop-action.sh").path] + args
         p.currentDirectoryURL = root
         var env = ProcessInfo.processInfo.environment
-        env["PATH"] = "/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin"
+        env["PATH"] = "/opt/homebrew/bin:/usr/local/bin:/Library/Frameworks/Python.framework/Versions/Current/bin:/usr/bin:/bin:/usr/sbin:/sbin"
         env["SOJU_BASE"] = base.path
         env["SOJU_NONINTERACTIVE"] = "1"
         env["PYTHONDONTWRITEBYTECODE"] = "1"
@@ -347,8 +350,26 @@ struct SojuLogo: View {
         return (p, url)
     }
 
+    private static func failureSummary(from log: String) -> String {
+        let line = log.split(whereSeparator: \.isNewline)
+            .map { $0.trimmingCharacters(in: .whitespaces) }
+            .last { !$0.isEmpty && !$0.hasPrefix("==") && !$0.hasPrefix("+ ") }
+        guard var detail = line, !detail.isEmpty else { return "Needs attention. See the details below." }
+        if detail.hasPrefix("soju: ") { detail.removeFirst(6) }
+        if detail.count > 160 { detail = String(detail.prefix(159)) + "…" }
+        return "Needs attention: " + detail
+    }
+
     func run(_ args: [String], title: String, environment: [String: String] = [:]) {
         guard !busy else { return }
+        taskLauncher = {
+            guard let first = args.first else { return nil }
+            switch first {
+            case "install", "quit": return args.dropFirst().first.flatMap(Launcher.init(rawValue:))
+            case "uninstall": return args.dropFirst(2).first.flatMap(Launcher.init(rawValue:))
+            default: return nil
+            }
+        }()
         busy = true; failed = false; activity = title; log = ""; progress = nil; progressDetail = ""
         do {
             let (p, url) = try task(args, logName: "desktop", environment: environment)
@@ -362,7 +383,7 @@ struct SojuLogo: View {
                     try? self.logReader?.close(); self.logReader = nil
                     self.busy = false; self.operation = nil; self.progress = nil; self.progressDetail = ""
                     self.failed = process.terminationStatus != 0
-                    self.activity = self.failed ? "Needs attention. See the details below." : "Finished."
+                    self.activity = self.failed ? Self.failureSummary(from: self.log) : "Finished."
                     self.refresh(); self.refreshLibrary()
                 }
             }
@@ -459,7 +480,7 @@ struct SojuLogo: View {
 
 
     // Steam restores its tray window, but macOS can leave it behind Soju.
-    private func activateSteamWindow() {
+    func activateSteamWindow() {
         let client = steamGPTK ? steamGPTKClient : base.appendingPathComponent(Launcher.steam.executable)
         let helpers = SteamWindow(directory: client.deletingLastPathComponent()).helpers
         if helpers.count == 1 {
