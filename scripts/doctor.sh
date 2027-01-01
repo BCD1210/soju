@@ -161,6 +161,13 @@ for l in "ea|EA app|Program Files/Electronic Arts/EA Desktop" \
       [ -f "$BASE/nexon-bottle/drive_c/ProgramData/Nexon/NGM/SIG.exe" ] \
         && pass "Nexon launch helper (SIG.exe) present" \
         || warn "SIG.exe missing from nexon-bottle (upgrade: soju nexon-install)"
+      [ -f "$BASE/nexon-bottle/drive_c/ProgramData/Nexon/NexonLauncher/x64/NexonLauncher64.exe" ] \
+        && pass "Nexon Launcher service binary (NexonLauncher64.exe) present" \
+        || warn "NexonLauncher64.exe missing from nexon-bottle (upgrade: soju nexon-install)"
+      if [ -e "$BASE/nexon-bottle/drive_c/ProgramData/Nexon/NGM/webview_x64" ] \
+         || [ -e "$BASE/nexon-bottle/drive_c/ProgramData/Nexon/NGM/webview_x86" ]; then
+        warn "Stale fixed-version WebView2 folder present in NGM (blocks post-2FA game launch; repair: soju nexon-install)"
+      fi
       if compgen -G "$BASE/nexon-bottle/drive_c/Program Files (x86)/Microsoft/EdgeWebView/Application/*/msedgewebview2.exe" >/dev/null; then
         pass "Microsoft Edge WebView2 Runtime present (NGM 2FA & launcher UI)"
       else
@@ -173,7 +180,7 @@ for l in "ea|EA app|Program Files/Electronic Arts/EA Desktop" \
 done
 if [ "$LAUNCHERS" = 1 ]; then
   if SOJU_BASE="$BASE" python3 "$(dirname "${BASH_SOURCE[0]}")/fetch-launcher-support.py" --check; then
-    pass "Launcher components (Mac driver + wineserver + winegstreamer + DXMT)"
+    pass "Launcher components (Mac driver + wineserver + winegstreamer + ICU + DXMT)"
   else
     info "Launcher components not downloaded yet (they are fetched when one of these launchers starts)"
   fi

@@ -34,6 +34,7 @@ if [ "${SOJU_SOURCE_ARCHIVE:-0}" != 1 ]; then
 fi
 clone https://github.com/llvm/llvm-project.git llvm-project llvmorg-15.0.7
 clone https://github.com/wine-mirror/wine.git wine wine-11.0
+clone https://github.com/wine-mirror/wine.git wine-icu wine-11.23
 apply_once(){
   git -C "$1" apply --reverse --check "$2" 2>/dev/null || git -C "$1" apply "$2"
 }
@@ -106,8 +107,20 @@ FREETYPE=$(brew --prefix --installed freetype)
   ac_cv_lib_soname_vulkan=libMoltenVK.dylib LDFLAGS='-Wl,-rpath,@loader_path/../../' \
   CFLAGS='-O2 -Wno-error -mmacosx-version-min=14.0'
 arch -x86_64 make -j"$JOBS" dlls/win32u/win32u.so
+cd "$BUILD/wine-icu"
+mkdir -p build
+cd build
+[ -f Makefile ] || arch -x86_64 ../configure --enable-archs=i386,x86_64 --without-x --without-freetype \
+  --without-gnutls --without-vulkan --without-gstreamer --disable-tests \
+  CC='clang -arch x86_64' CXX='clang++ -arch x86_64' \
+  CFLAGS='-O2 -Wno-error -mmacosx-version-min=14.0' \
+  CXXFLAGS='-O2 -Wno-error -mmacosx-version-min=14.0'
+arch -x86_64 make -j"$JOBS" \
+  dlls/icu/x86_64-windows/icu.dll dlls/icu/i386-windows/icu.dll \
+  dlls/icuuc/x86_64-windows/icuuc.dll dlls/icuuc/i386-windows/icuuc.dll \
+  dlls/icuin/x86_64-windows/icuin.dll dlls/icuin/i386-windows/icuin.dll
 cd "$BUILD"
-mkdir -p output/dxmt-x64 output/licenses
+mkdir -p output/dxmt-x64 output/icu/x86_64-windows output/icu/i386-windows output/licenses
 # Build the server against the same libinotify as the pinned Steam runtime.
 # A separate configure keeps directory notifications even with a cached DLL build.
 SOJU_BASE="$BUILD" python3 "$ROOT/scripts/fetch-steam-wine.py"
@@ -141,10 +154,16 @@ x86_64-w64-mingw32-strip -o output/wow64cpu-x64.dll wine/build/dlls/wow64cpu/x86
 x86_64-w64-mingw32-strip -o output/wineboot-x64.exe wine/build/programs/wineboot/x86_64-windows/wineboot.exe
 i686-w64-mingw32-strip -o output/opengl32-i386.dll wine/build-wow64/dlls/opengl32/i386-windows/opengl32.dll
 cp wine/build-wow64/dlls/opengl32/opengl32.so output/opengl32-unix.so
+for dll in icu icuuc icuin; do
+  x86_64-w64-mingw32-strip --strip-unneeded -o "output/icu/x86_64-windows/$dll.dll" "wine-icu/build/dlls/$dll/x86_64-windows/$dll.dll"
+  i686-w64-mingw32-strip --strip-unneeded -o "output/icu/i386-windows/$dll.dll" "wine-icu/build/dlls/$dll/i386-windows/$dll.dll"
+done
+cp wine-icu/nls/icudtl.dat output/icu/icudtl.dat
 x86_64-w64-mingw32-gcc -O2 -Wall -municode -DUNICODE -D_UNICODE \
   -o output/steamwebhelper-wrapper.exe "$ROOT/third_party/steam-on-m1-wine/steamwebhelper-wrapper.c" -static -lshell32 -mwindows
 cp "$ROOT/third_party/steam-on-m1-wine/LICENSE" output/licenses/wrapper-MIT.txt
 cp wine/COPYING.LIB output/licenses/Wine-LGPL.txt
+cp wine-icu/libs/icucommon/LICENSE output/licenses/Unicode-ICU.txt
 cp dxmt/LICENSE output/licenses/DXMT-MIT.txt
 cp llvm-project/llvm/LICENSE.TXT output/licenses/LLVM.txt
 cp dxmt/include/native/directx/COPYING.MinGW-w64.txt output/licenses/DirectX-headers.txt
@@ -154,6 +173,7 @@ else
   {
     printf 'DXMT: '; git -C dxmt rev-parse HEAD
     printf 'Wine: '; git -C wine rev-parse HEAD
+    printf 'Wine ICU: '; git -C wine-icu rev-parse HEAD
     printf 'LLVM: '; git -C llvm-project rev-parse HEAD
     printf 'Soju scripts and patches: '; git -C "$ROOT" rev-parse HEAD
   } > output/SOURCES.txt

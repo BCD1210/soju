@@ -505,6 +505,22 @@ class SupportManifestTests(unittest.TestCase):
         self.assertIn("opengl32-i386.dll", files)
         self.assertIn("opengl32-unix.so", files)
 
+    def test_windows_icu_dlls_are_built_and_installed(self):
+        build = (ROOT/"scripts/build-steam-support.sh").read_text()
+        self.assertIn("clone https://github.com/wine-mirror/wine.git wine-icu wine-11.23", build)
+        self.assertIn("dlls/icu/x86_64-windows/icu.dll", build)
+        self.assertIn("output/icu/icudtl.dat", build)
+        self.assertIn("output/licenses/Unicode-ICU.txt", build)
+        setup = (ROOT/"scripts/setup-steam-games.sh").read_text()
+        self.assertIn("$WAPP/share/wine/nls/icudtl.dat", setup)
+        self.assertIn("$B/globalization/icu/icudtl.dat", setup)
+        files = json.loads((ROOT/"resources/steam-support.json").read_text())["files"]
+        self.assertIn("icu/icudtl.dat", files)
+        self.assertIn("licenses/Unicode-ICU.txt", files)
+        for arch in ("x86_64-windows", "i386-windows"):
+            for dll in ("icu", "icuuc", "icuin"):
+                self.assertIn(f"icu/{arch}/{dll}.dll", files)
+
 class GptkShimListTests(unittest.TestCase):
     def test_known_shims_are_well_formed_and_cover_4_0_beta_3(self):
         import re

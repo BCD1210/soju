@@ -12,10 +12,12 @@ Fetches official Nexon and Microsoft runtime packages over HTTPS:
   - Microsoft Edge WebView2 Runtime 109 (pinned via Win7 bootstrapper mode + EdgeUpdate freeze)
 
 Also provides:
-  - install-nexon.py --check <WINEPREFIX>           verify v2 Nexon runtime readiness
-  - install-nexon.py --prepare-offline <WINEPREFIX> pre-boot offline registry & symlink repair
-    (disables "Nexon Launcher" and EdgeUpdate auto-start services that NGM re-enables,
-    fixes dosdevices/c: absolute symlink, and disables WPAD proxy auto-detection)
+  - install-nexon.py --check <WINEPREFIX>           verify v3 Nexon runtime readiness
+  - install-nexon.py --prepare-offline <WINEPREFIX> pre-boot offline registry, service & WebView2 repair
+    (enables Wine's http.sys at Start=1 so NexonLauncher64.exe's HttpInitialize(1.0, 0x3) binds
+    TCP 29999 in ~0.2s without hitting a 60s service timeout, keeps Nexon Launcher at Start=2 with
+    DependOnService=HTTP, keeps EdgeUpdate at Start=4 disabled, removes stale v1 fixed-version
+    webview_x64/webview_x86 folders, fixes dosdevices/c: symlink, and disables WPAD auto-detect)
 """
 import gzip
 import io
@@ -32,7 +34,7 @@ import urllib.request
 import xml.etree.ElementTree as ET
 import zipfile
 
-NEXON_STAMP_VERSION = "2"
+NEXON_STAMP_VERSION = "3"
 NEXON_CDN = "https://platform.nexon.com"
 PLUG_NFO_URL = f"{NEXON_CDN}/NexonPlug/Install/InstallData/NexonPlug.nfo"
 PLUG_FALLBACK_ARCHIVE = "65538.z00"
@@ -120,16 +122,47 @@ def fix_dosdevices_c(prefix: Path) -> None:
         c_link.symlink_to(drive_c)
 
 
-def disable_services_offline(system_reg: Path, services=("Nexon Launcher", "edgeupdate", "edgeupdatem")) -> bool:
-    """Force Start=4 on services that NGM or EdgeUpdate re-enable, before wineserver boots."""
+DEFAULT_SERVICE_STARTS = {
+    "HTTP": 1,            # SERVICE_SYSTEM_START: Wine's HttpInitialize(1.0, 0x3) skips starting http.sys
+    "Nexon Launcher": 2,  # SERVICE_AUTO_START: binds 127.0.0.1:29999 immediately once http.sys is up
+    "edgeupdate": 4,      # SERVICE_DISABLED: keeps WebView2 pinned on 109
+    "edgeupdatem": 4,
+}
+
+
+def remove_stale_fixed_webview2(prefix: Path) -> None:
+    """Remove leftover v1 fixed-version Chromium 130+/143 folders so NGM uses WebView2 109."""
+    ngm_dir = prefix / "drive_c/ProgramData/Nexon/NGM"
+    if not ngm_dir.is_dir():
+        return
+    for name in ("webview_x64", "webview_x86"):
+        stale = ngm_dir / name
+        if stale.is_symlink() or stale.is_file():
+            stale.unlink(missing_ok=True)
+        elif stale.is_dir():
+            shutil.rmtree(stale, ignore_errors=True)
+    for archive in ngm_dir.glob("webview*.zip*"):
+        archive.unlink(missing_ok=True)
+
+
+def disable_services_offline(system_reg: Path, services=None) -> bool:
+    """Configure HTTP (Start=1), Nexon Launcher (Start=2 + DependOnService=HTTP), and EdgeUpdate (Start=4) offline."""
     if not system_reg.is_file():
         return False
     try:
         text = system_reg.read_text(encoding="utf-8", errors="surrogateescape")
     except OSError:
         return False
+    if services is None:
+        targets = DEFAULT_SERVICE_STARTS
+    elif isinstance(services, dict):
+        targets = services
+    else:
+        targets = {svc: DEFAULT_SERVICE_STARTS.get(svc, 4) for svc in services}
     updated = text
-    for svc in services:
+    for svc, start_val in targets.items():
+        dword_line = f'"Start"=dword:{int(start_val):08x}'
+        need_http_dep = svc.lower() == "nexon launcher" and int(start_val) in (2, 3)
         pattern = re.compile(
             r'(\[System\\\\(?:ControlSet\d+|CurrentControlSet)\\\\Services\\\\'
             + re.escape(svc)
@@ -137,18 +170,21 @@ def disable_services_offline(system_reg: Path, services=("Nexon Launcher", "edge
             re.IGNORECASE | re.DOTALL,
         )
 
-        def _patch_block(match):
+        def _patch_block(match, desired=dword_line, add_dep=need_http_dep):
             header, body = match.group(1), match.group(2)
             if re.search(r'^"Start"=dword:[0-9a-fA-F]{8}$', body, flags=re.MULTILINE):
                 new_body = re.sub(
                     r'^"Start"=dword:[0-9a-fA-F]{8}$',
-                    '"Start"=dword:00000004',
+                    desired,
                     body,
                     flags=re.MULTILINE,
                 )
             else:
                 suffix = "" if body.endswith("\n") or not body else "\n"
-                new_body = body + suffix + '"Start"=dword:00000004\n'
+                new_body = body + suffix + desired + "\n"
+            if add_dep and not re.search(r'^"DependOnService"=', new_body, flags=re.MULTILINE):
+                suffix = "" if new_body.endswith("\n") or not new_body else "\n"
+                new_body = new_body + suffix + '"DependOnService"=str(7):"HTTP\\0"\n'
             return header + new_body
 
         updated = pattern.sub(_patch_block, updated)
@@ -183,6 +219,7 @@ def ensure_no_proxy_offline(user_reg: Path) -> bool:
 
 def prepare_nexon_prefix_offline(prefix: Path) -> None:
     fix_dosdevices_c(prefix)
+    remove_stale_fixed_webview2(prefix)
     disable_services_offline(prefix / "system.reg")
     ensure_no_proxy_offline(prefix / "user.reg")
 
@@ -218,9 +255,13 @@ def is_nexon_ready(prefix: Path) -> bool:
         drive_c / "ProgramData/Nexon/NGM/torbjorn64.dll",
         drive_c / "ProgramData/Nexon/NGM/nxDownload64.dll",
         drive_c / "ProgramData/Nexon/NGM/nxDownloadV5u_64.dll",
+        drive_c / "ProgramData/Nexon/NexonLauncher/x64/NexonLauncher64.exe",
     ]
     if not all(p.is_file() and p.stat().st_size > 0 for p in required):
         return False
+    for stale in ("webview_x64", "webview_x86"):
+        if (drive_c / "ProgramData/Nexon/NGM" / stale).exists():
+            return False
     if not (drive_c / "windows/Microsoft.NET/Framework64").is_dir():
         return False
     if not find_webview2_version(prefix):
@@ -260,6 +301,7 @@ def install_files(prefix: Path) -> None:
     fonts_dir = drive_c / "windows/Fonts"
     for d in (plug_dir, dl_dir, ngm_dir, mtk_dir, fonts_dir):
         d.mkdir(parents=True, exist_ok=True)
+    remove_stale_fixed_webview2(prefix)
 
     if not ((plug_dir / "NexonPlug.exe").is_file() and (plug_dir / "libcef.dll").is_file()):
         archive = _plug_archive_name()
@@ -565,6 +607,8 @@ REGISTRY_CONTENT = f"""Windows Registry Editor Version 5.00
 "*"="{WEBVIEW2_GL_FLAGS}"
 "NGM.exe"="{WEBVIEW2_GL_FLAGS}"
 "NGM64.exe"="{WEBVIEW2_GL_FLAGS}"
+"SIG.exe"="{WEBVIEW2_GL_FLAGS}"
+"NexonPlug.exe"="{WEBVIEW2_GL_FLAGS}"
 "NexonLauncher32.exe"="{WEBVIEW2_GL_FLAGS}"
 "NexonLauncher64.exe"="{WEBVIEW2_GL_FLAGS}"
 
@@ -572,6 +616,8 @@ REGISTRY_CONTENT = f"""Windows Registry Editor Version 5.00
 "*"="{WEBVIEW2_GL_FLAGS}"
 "NGM.exe"="{WEBVIEW2_GL_FLAGS}"
 "NGM64.exe"="{WEBVIEW2_GL_FLAGS}"
+"SIG.exe"="{WEBVIEW2_GL_FLAGS}"
+"NexonPlug.exe"="{WEBVIEW2_GL_FLAGS}"
 "NexonLauncher32.exe"="{WEBVIEW2_GL_FLAGS}"
 "NexonLauncher64.exe"="{WEBVIEW2_GL_FLAGS}"
 
@@ -579,11 +625,25 @@ REGISTRY_CONTENT = f"""Windows Registry Editor Version 5.00
 "*"="{WEBVIEW2_GL_FLAGS}"
 "NGM.exe"="{WEBVIEW2_GL_FLAGS}"
 "NGM64.exe"="{WEBVIEW2_GL_FLAGS}"
+"SIG.exe"="{WEBVIEW2_GL_FLAGS}"
+"NexonPlug.exe"="{WEBVIEW2_GL_FLAGS}"
 "NexonLauncher32.exe"="{WEBVIEW2_GL_FLAGS}"
 "NexonLauncher64.exe"="{WEBVIEW2_GL_FLAGS}"
 
+[HKEY_LOCAL_MACHINE\\SYSTEM\\CurrentControlSet\\Control\\Session Manager\\Environment]
+"WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS"="{WEBVIEW2_GL_FLAGS}"
+
+[HKEY_LOCAL_MACHINE\\SYSTEM\\CurrentControlSet\\Services\\HTTP]
+"Start"=dword:00000001
+
 [HKEY_LOCAL_MACHINE\\SYSTEM\\CurrentControlSet\\Services\\Nexon Launcher]
-"Start"=dword:00000004
+"DependOnService"=hex(7):48,00,54,00,54,00,50,00,00,00,00,00
+"DisplayName"="Nexon Launcher"
+"ErrorControl"=dword:00000001
+"ImagePath"="\\"C:\\\\ProgramData\\\\Nexon\\\\NexonLauncher\\\\x64\\\\NexonLauncher64.exe\\""
+"ObjectName"="LocalSystem"
+"Start"=dword:00000002
+"Type"=dword:00000010
 
 [HKEY_LOCAL_MACHINE\\SYSTEM\\CurrentControlSet\\Services\\edgeupdate]
 "Start"=dword:00000004

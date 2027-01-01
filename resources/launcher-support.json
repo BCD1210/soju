@@ -1,9 +1,9 @@
 {
-  "version": "launcher-support-v5",
-  "url": "https://github.com/BCD1210/soju/releases/download/launcher-support-v5/soju-launcher-support-v5.tar.gz",
-  "sha256": "83c919d7163be05b43cfe9256df6b9ddac126978b4c12a137561a678dc9ff2c6",
+  "version": "launcher-support-v6",
+  "url": "https://github.com/BCD1210/soju/releases/download/launcher-support-v6/soju-launcher-support-v6.tar.gz",
+  "sha256": "73330ed098018b2fde9c050a998d15ba414e7ec0c3675519540278fe6b558124",
   "files": {
-    "SOURCES.txt": "778832da4d55784306830b8beb7165807023ffa256163ce036b3eb36353c653e",
+    "SOURCES.txt": "927873ad33d392ac7af2321e4583d5850890315208c8a9ee9c5c2060496b5d54",
     "dxmt/i386-windows/d3d10core.dll": "94bdcfc7efd6b88fbf77de30e99fcfa9bff75bcfcc6ffa48b02b4b5356a0a596",
     "dxmt/i386-windows/d3d11.dll": "112b3926dbc5fdda2a51bc7e664a1adc37e1af66047efa58feeed32fcb580b71",
     "dxmt/i386-windows/dxgi.dll": "4b20ab1c4c0f36ddd926ee7388db878561d4b1aedfac82a0468d3f4ca38b4747",
@@ -13,8 +13,16 @@
     "dxmt/x86_64-windows/d3d11.dll": "cdf6484df32e005b7bec54762bf3fabc35a0fc5441e06b1f831a64e9f8604194",
     "dxmt/x86_64-windows/dxgi.dll": "e162e9d4cd827c4d3d7779302e4ba6c85d16abb518c3ef94764d98e9e8d53720",
     "dxmt/x86_64-windows/winemetal.dll": "c70191fbe60c32fbbd155278342b4a45722e45db491def087fd139df061f0393",
+    "icu/i386-windows/icu.dll": "1e98d50393381c4f31a2596c14856258abc60a1b4e38f0c61692278f93289342",
+    "icu/i386-windows/icuin.dll": "2a14149985da9516fe2080b6646caf2f0797aef7649655b996ca10873e93f6a9",
+    "icu/i386-windows/icuuc.dll": "3a0d6dfa5d88ea82e291518e4f90a222321d68105a756833f4b0ab813cc592e5",
+    "icu/icudtl.dat": "9546414797ef032962d166fa2863b3e6e1053461cc19c7815a7d6d8672cb830d",
+    "icu/x86_64-windows/icu.dll": "b727da3cd4acbe058089897a27d0a1ad3bd73de2e2b13b9d4d348833cf249813",
+    "icu/x86_64-windows/icuin.dll": "3951314d1a0e32c6240f367e84deab6e92edfbe4e7be1b0286a51e5f6d2fd2f0",
+    "icu/x86_64-windows/icuuc.dll": "7b1a787f3afd6db221912206cee44188e0896154ea669b7f36fbc4c06148e266",
     "licenses/DXMT.txt": "b87c35aef7b2cf14de854118ca55ce5c4b284c85b5f002421fb8d46d868c2d17",
     "licenses/LLVM.txt": "8d85c1057d742e597985c7d4e6320b015a9139385cff4cbae06ffc0ebe89afee",
+    "licenses/Unicode-ICU.txt": "60a4163f5b28b28448bceabe2367f78a436865e579fd521db81e5833fbce73eb",
     "licenses/Wine-LGPL.txt": "e237fa56668030e928551ddd60f05df5fe957f75eab874bbd017e085ed722e7c",
     "winegstreamer/i386-windows/winegstreamer.dll": "bf99120368b3c903786d51f7ed68436e4d686d7f898fca2b14af36d8fbcf876a",
     "winegstreamer/x86_64-unix/winegstreamer.so": "dc868937cf0ab2996921995545f0cd8a4c32c0e6d2f4f7868ac0a6f01f17866e",
@@ -22,5 +30,5 @@
     "winemac.so": "091f19acde50b3c8004f04f0d7f554801e3d970f70c962a6f8d65c377f51b98c",
     "wineserver": "5dba2a7be4387da801587d964ff60b2f30305fdd813623e6d37c606b748b25e4"
   },
-  "notes": "Mac driver (0007-remote-child-layers.patch), wineserver (0010-wineserver-fd-poll-guard.patch), winegstreamer (64/32-bit) and DXMT for the EA app, Rockstar Games Launcher, Ubisoft Connect and Nexon Plug (scripts/launcher-engine.sh). Built by scripts/build-launcher-support.sh."
+  "notes": "Mac driver (0007-remote-child-layers.patch), wineserver (0010-wineserver-fd-poll-guard.patch), winegstreamer (64/32-bit), Windows ICU (64/32-bit icu/icuuc/icuin.dll + icudtl.dat) and DXMT for Steam GPTK, EA app, Rockstar Games Launcher, Ubisoft Connect and Nexon Plug. Built by scripts/build-launcher-support.sh."
 }

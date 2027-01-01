@@ -135,8 +135,30 @@ class SteamGPTKTests(unittest.TestCase):
     def test_engine_keeps_apple_shims(self):
         text = (ROOT / 'scripts/steam-gptk-engine.sh').read_text()
         self.assertIn('winemac.so', text)
+        self.assertIn('icudtl.dat', text)
         for swapped in ('d3d11.dll', 'dxgi.dll', 'dxmt'):
             self.assertNotIn(swapped, text.split('cp -Rc', 1)[1])
+
+    def test_prefix_icu_sync_populates_existing_bottles(self):
+        play = (ROOT / 'scripts/play.sh').read_text()
+        fn = 'sync_prefix_icu() {' + play.split('sync_prefix_icu() {', 1)[1].split('\n}\n', 1)[0] + '\n}\n'
+        eng = self.base / 'eng'
+        pfx = self.base / 'pfx'
+        (eng / 'share/wine/nls').mkdir(parents=True)
+        (eng / 'share/wine/nls/icudtl.dat').write_text('icudata')
+        for arch in ('x86_64-windows', 'i386-windows'):
+            (eng / 'lib/wine' / arch).mkdir(parents=True)
+            for dll in ('icu', 'icuuc', 'icuin'):
+                (eng / 'lib/wine' / arch / f'{dll}.dll').write_text(f'{arch}:{dll}')
+        (pfx / 'drive_c/windows/system32').mkdir(parents=True)
+        (pfx / 'drive_c/windows/syswow64').mkdir(parents=True)
+        res = subprocess.run(['/bin/bash', '-c', f'{fn}sync_prefix_icu "{eng}" "{pfx}"'],
+                             capture_output=True, text=True)
+        self.assertEqual(res.returncode, 0, res.stderr)
+        self.assertEqual((pfx / 'drive_c/windows/globalization/icu/icudtl.dat').read_text(), 'icudata')
+        for dll in ('icu', 'icuuc', 'icuin'):
+            self.assertEqual((pfx / f'drive_c/windows/system32/{dll}.dll').read_text(), f'x86_64-windows:{dll}')
+            self.assertEqual((pfx / f'drive_c/windows/syswow64/{dll}.dll').read_text(), f'i386-windows:{dll}')
 
     def test_steam_overlay_toggle(self):
         env = dict(os.environ, SOJU_BASE=str(self.base))

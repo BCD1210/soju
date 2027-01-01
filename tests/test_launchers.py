@@ -24,11 +24,14 @@ class LauncherTests(unittest.TestCase):
         for name in ("winemac.so", "wineserver", "winegstreamer/x86_64-unix/winegstreamer.so",
                      "winegstreamer/x86_64-windows/winegstreamer.dll",
                      "winegstreamer/i386-windows/winegstreamer.dll",
+                     "icu/icudtl.dat", "licenses/Unicode-ICU.txt",
                      "dxmt/x86_64-unix/winemetal.so", "SOURCES.txt"):
             self.assertIn(name, m["files"])
         for arch in ("x86_64-windows", "i386-windows"):
             for dll in ("d3d10core", "d3d11", "dxgi", "winemetal"):
                 self.assertIn("dxmt/%s/%s.dll" % (arch, dll), m["files"])
+            for dll in ("icu", "icuuc", "icuin"):
+                self.assertIn("icu/%s/%s.dll" % (arch, dll), m["files"])
 
     def test_play_modes_are_wired(self):
         play = (ROOT / "scripts/play.sh").read_text()

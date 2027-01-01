@@ -133,6 +133,15 @@ update_steam_support() {
     SOJU_BASE="$BASE" bash "$ROOT/scripts/setup-steam-games.sh" || \
       echo "  could not update Steam components; close Steam and run soju steam-games"
   fi
+  if [ -d "$BASE/ea-bottle" ] || [ -d "$BASE/rockstar-bottle" ] || [ -d "$BASE/ubisoft-bottle" ] \
+     || [ -d "$BASE/nexon-bottle" ] || [ -d "$BASE/steam-gptk-bottle" ]; then
+    echo "  checking launcher components"
+    SOJU_BASE="$BASE" python3 "$ROOT/scripts/fetch-launcher-support.py" >/dev/null || \
+      echo "  could not update launcher components; the next launcher start retries"
+  fi
+  if [ -d "$BASE/nexon-bottle/drive_c" ] && ! pgrep -x wineserver >/dev/null 2>&1; then
+    python3 "$ROOT/scripts/install-nexon.py" --prepare-offline "$BASE/nexon-bottle" 2>/dev/null || true
+  fi
 }
 
 # ---------- 2. Engine ----------

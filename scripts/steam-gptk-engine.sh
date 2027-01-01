@@ -41,6 +41,15 @@ if [ "$(cat "$DEST/.soju-steam-engine" 2>/dev/null)" != "$want" ] \
   rm -rf "$DEST.new"
   cp -Rc "$SRC" "$DEST.new" 2>/dev/null || { rm -rf "$DEST.new"; cp -R "$SRC" "$DEST.new"; }
   cp -f "$SUPPORT/winemac.so" "$DEST.new/lib/wine/x86_64-unix/winemac.so"
+  if [ -f "$SUPPORT/icu/icudtl.dat" ]; then
+    mkdir -p "$DEST.new/share/wine/nls"
+    cp -f "$SUPPORT/icu/icudtl.dat" "$DEST.new/share/wine/nls/icudtl.dat"
+    for arch in x86_64-windows i386-windows; do
+      for f in icu icuuc icuin; do
+        [ -f "$SUPPORT/icu/$arch/$f.dll" ] && cp -f "$SUPPORT/icu/$arch/$f.dll" "$DEST.new/lib/wine/$arch/$f.dll"
+      done
+    done
+  fi
   chmod +x "$DEST.new/bin/wine" "$DEST.new/lib/wine/x86_64-unix/wine" 2>/dev/null || true
   xattr -d com.apple.quarantine "$DEST.new/bin/wine" "$DEST.new/lib/wine/x86_64-unix/wine" 2>/dev/null || true
   printf '%s\n' "$want" > "$DEST.new/.soju-steam-engine"

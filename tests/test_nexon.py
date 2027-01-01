@@ -79,11 +79,17 @@ class NexonTests(unittest.TestCase):
             (prefix / "drive_c").mkdir(parents=True)
             (prefix / "dosdevices").mkdir(parents=True)
             (prefix / "dosdevices/c:").symlink_to("../drive_c")
-            # Simulate NGM re-enabling "Nexon Launcher" as Start=2 in ControlSet001
+            stale_wv = prefix / "drive_c/ProgramData/Nexon/NGM/webview_x64"
+            stale_wv.mkdir(parents=True)
+            (stale_wv / "msedgewebview2.exe").write_bytes(b"v143")
+            (prefix / "drive_c/ProgramData/Nexon/NGM/webview.zip").write_bytes(b"zip")
+            # Simulate Wine's default HTTP Start=3 and NGM's Nexon Launcher Start=4/2 without DependOnService
             (prefix / "system.reg").write_text(
+                '[System\\\\ControlSet001\\\\Services\\\\HTTP] 1700000000\n'
+                '"Start"=dword:00000003\n\n'
                 '[System\\\\ControlSet001\\\\Services\\\\Nexon Launcher] 1700000000\n'
                 '"ErrorControl"=dword:00000001\n'
-                '"Start"=dword:00000002\n\n'
+                '"Start"=dword:00000004\n\n'
                 '[System\\\\CurrentControlSet\\\\Services\\\\edgeupdate] 1700000000\n'
                 '"Start"=dword:00000002\n',
                 encoding="utf-8",
@@ -92,17 +98,29 @@ class NexonTests(unittest.TestCase):
 
             install_nexon.prepare_nexon_prefix_offline(prefix)
             self.assertEqual(os.readlink(prefix / "dosdevices/c:"), str((prefix / "drive_c").resolve()))
+            self.assertFalse(stale_wv.exists())
+            self.assertFalse((prefix / "drive_c/ProgramData/Nexon/NGM/webview.zip").exists())
             sys_reg = (prefix / "system.reg").read_text(encoding="utf-8")
-            self.assertNotIn('"Start"=dword:00000002', sys_reg)
-            self.assertEqual(sys_reg.count('"Start"=dword:00000004'), 2)
+            self.assertIn('"Start"=dword:00000001', sys_reg)
+            self.assertIn('"Start"=dword:00000002', sys_reg)
+            self.assertIn('"DependOnService"=str(7):"HTTP\\0"', sys_reg)
+            self.assertEqual(sys_reg.count('"Start"=dword:00000004'), 1)
             self.assertIn('"DefaultConnectionSettings"=hex:46,00', (prefix / "user.reg").read_text(encoding="utf-8"))
 
-            # Incomplete v1 prefix must report not ready so in-place upgrade runs
+            # Incomplete v1/v2 prefix must report not ready so in-place upgrade runs
             self.assertFalse(install_nexon.is_nexon_ready(prefix))
 
-        self.assertIn("[HKEY_LOCAL_MACHINE\\SYSTEM\\CurrentControlSet\\Services\\Nexon Launcher]\n\"Start\"=dword:00000004",
+        self.assertIn("[HKEY_LOCAL_MACHINE\\SYSTEM\\CurrentControlSet\\Services\\HTTP]\n\"Start\"=dword:00000001",
+                      install_nexon.REGISTRY_CONTENT)
+        self.assertIn("[HKEY_LOCAL_MACHINE\\SYSTEM\\CurrentControlSet\\Services\\Nexon Launcher]",
+                      install_nexon.REGISTRY_CONTENT)
+        self.assertIn('"ImagePath"="\\"C:\\\\ProgramData\\\\Nexon\\\\NexonLauncher\\\\x64\\\\NexonLauncher64.exe\\""',
+                      install_nexon.REGISTRY_CONTENT)
+        self.assertIn('"Start"=dword:00000002', install_nexon.REGISTRY_CONTENT)
+        self.assertIn("[HKEY_LOCAL_MACHINE\\SYSTEM\\CurrentControlSet\\Control\\Session Manager\\Environment]",
                       install_nexon.REGISTRY_CONTENT)
         self.assertIn("WebView2\\AdditionalBrowserArguments", install_nexon.REGISTRY_CONTENT)
+        self.assertIn('"SIG.exe"=', install_nexon.REGISTRY_CONTENT)
         self.assertIn("--in-process-gpu", install_nexon.REGISTRY_CONTENT)
         self.assertIn("fczf.exe\\DllOverrides", install_nexon.REGISTRY_CONTENT)
 

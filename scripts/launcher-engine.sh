@@ -66,6 +66,15 @@ PL
     cp -f "$SUPPORT/winegstreamer/i386-windows/winegstreamer.dll" "$L/i386-windows/winegstreamer.dll"
     codesign -f -s - "$L/x86_64-unix/winegstreamer.so" 2>/dev/null || true
   fi
+  if [ -f "$SUPPORT/icu/icudtl.dat" ]; then
+    mkdir -p "$DEST.new/share/wine/nls"
+    cp -f "$SUPPORT/icu/icudtl.dat" "$DEST.new/share/wine/nls/icudtl.dat"
+    for arch in x86_64-windows i386-windows; do
+      for f in icu icuuc icuin; do
+        [ -f "$SUPPORT/icu/$arch/$f.dll" ] && cp -f "$SUPPORT/icu/$arch/$f.dll" "$L/$arch/$f.dll"
+      done
+    done
+  fi
   for arch in x86_64-windows i386-windows; do
     for f in d3d10core d3d11 dxgi winemetal; do
       rm -f "$L/$arch/$f.dll"; cp "$SUPPORT/dxmt/$arch/$f.dll" "$L/$arch/$f.dll"

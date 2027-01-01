@@ -193,7 +193,18 @@ if [ -f "$SUP/libMoltenVK.dylib" ]; then
   [ -f "$WAPP/lib/libMoltenVK.dylib.vanilla" ] || cp -f "$WAPP/lib/libMoltenVK.dylib" "$WAPP/lib/libMoltenVK.dylib.vanilla"
   install_native "$SUP/libMoltenVK.dylib" "$WAPP/lib/libMoltenVK.dylib" 755
 fi
-# i386 stays vanilla (protects the 32-bit steam.exe composer)
+# Windows 10 1903+ ICU DLLs (icu.dll, icuuc.dll, icuin.dll + icudtl.dat) built from Wine 11.23 for
+# UE5 and modern titles (such as Twilight Survivors) that import icu.dll directly.
+if [ -f "$SUP/icu/icudtl.dat" ]; then
+  mkdir -p "$WAPP/share/wine/nls"
+  cp -cf "$SUP/icu/icudtl.dat" "$WAPP/share/wine/nls/icudtl.dat" 2>/dev/null || cp -f "$SUP/icu/icudtl.dat" "$WAPP/share/wine/nls/icudtl.dat"
+  for arch in x86_64-windows i386-windows; do
+    for D in icu icuuc icuin; do
+      [ -f "$SUP/icu/$arch/$D.dll" ] && cp -f "$SUP/icu/$arch/$D.dll" "$WLIB/$arch/$D.dll"
+    done
+  done
+fi
+# i386 D3D stays vanilla (protects the 32-bit steam.exe composer)
 
 BACKUP="$BASE/steam-support/prefix-backup-$(date +%Y%m%d-%H%M%S)"
 mkdir -p "$BACKUP"
@@ -210,6 +221,14 @@ echo "Recovery copy: $BACKUP"
 
 echo "==> 3/5 Prefix: winemetal placeholder + marker-stripped vanilla natives for Steam"
 cp -f "$WLIB/x86_64-windows/winemetal.dll" "$B/system32/winemetal.dll"
+if [ -f "$WAPP/share/wine/nls/icudtl.dat" ]; then
+  mkdir -p "$B/globalization/icu"
+  cp -cf "$WAPP/share/wine/nls/icudtl.dat" "$B/globalization/icu/icudtl.dat" 2>/dev/null || cp -f "$WAPP/share/wine/nls/icudtl.dat" "$B/globalization/icu/icudtl.dat"
+  for D in icu icuuc icuin; do
+    [ -f "$WLIB/x86_64-windows/$D.dll" ] && { cp -cf "$WLIB/x86_64-windows/$D.dll" "$B/system32/$D.dll" 2>/dev/null || cp -f "$WLIB/x86_64-windows/$D.dll" "$B/system32/$D.dll"; }
+    [ -d "$B/syswow64" ] && [ -f "$WLIB/i386-windows/$D.dll" ] && { cp -cf "$WLIB/i386-windows/$D.dll" "$B/syswow64/$D.dll" 2>/dev/null || cp -f "$WLIB/i386-windows/$D.dll" "$B/syswow64/$D.dll"; }
+  done
+fi
 for D in d3d11 dxgi d3d10core; do
   cp -f "$WLIB/x86_64-windows/$D.dll.vanilla" "$B/system32/$D.dll"
   /usr/bin/python3 - "$B/system32/$D.dll" <<'EOF'

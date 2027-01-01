@@ -146,6 +146,29 @@ dlss_on() {
   return 0
 }
 
+# Sync bundled Windows 10+ ICU DLLs (icu.dll, icuuc.dll, icuin.dll) and icudtl.dat into existing
+# bottles whose wine.inf timestamp has not changed (so wineboot -u does not copy new builtins).
+sync_prefix_icu() {
+  local eng="$1" pfx="$2" nls win d
+  nls="$eng/share/wine/nls/icudtl.dat"
+  win="$pfx/drive_c/windows"
+  [ -f "$nls" ] && [ -d "$win/system32" ] || return 0
+  if [ ! -f "$win/globalization/icu/icudtl.dat" ] || ! cmp -s "$nls" "$win/globalization/icu/icudtl.dat"; then
+    mkdir -p "$win/globalization/icu"
+    cp -cf "$nls" "$win/globalization/icu/icudtl.dat" 2>/dev/null || cp -f "$nls" "$win/globalization/icu/icudtl.dat"
+  fi
+  for d in icu icuuc icuin; do
+    if [ -f "$eng/lib/wine/x86_64-windows/$d.dll" ] && \
+       { [ ! -f "$win/system32/$d.dll" ] || ! cmp -s "$eng/lib/wine/x86_64-windows/$d.dll" "$win/system32/$d.dll"; }; then
+      cp -cf "$eng/lib/wine/x86_64-windows/$d.dll" "$win/system32/$d.dll" 2>/dev/null || cp -f "$eng/lib/wine/x86_64-windows/$d.dll" "$win/system32/$d.dll"
+    fi
+    if [ -d "$win/syswow64" ] && [ -f "$eng/lib/wine/i386-windows/$d.dll" ] && \
+       { [ ! -f "$win/syswow64/$d.dll" ] || ! cmp -s "$eng/lib/wine/i386-windows/$d.dll" "$win/syswow64/$d.dll"; }; then
+      cp -cf "$eng/lib/wine/i386-windows/$d.dll" "$win/syswow64/$d.dll" 2>/dev/null || cp -f "$eng/lib/wine/i386-windows/$d.dll" "$win/syswow64/$d.dll"
+    fi
+  done
+}
+
 export WINEDEBUG="${WINEDEBUG:-fixme-all}"
 # SOJU_KEYLOG=1: record every key event the Mac driver sees and every focus
 # change, to ~/.battlenet-macos/logs/keys-<mode>-<time>.log. For "a key stays
@@ -227,16 +250,20 @@ case "$MODE" in *-kill|controllers) ;; *)
     fi
   fi ;;
 esac
-# NGM re-registers "Nexon Launcher" as an auto-start Windows service on every run,
-# which otherwise stalls the next cold Wine boot until ServicesPipeTimeout expires.
-# Disable it offline (along with EdgeUpdate and WPAD proxy auto-detect) while no
-# wineserver is up, before dlss_on boots the prefix.
+# Wine 11.0's HttpInitialize(1.0, 0x3) returns early without starting http.sys, which
+# previously caused NexonLauncher64.exe ("Nexon Launcher") to exit before SetServiceStatus
+# and stall cold Wine boot for 60s. Ensure HTTP is Start=1 and Nexon Launcher depends on HTTP,
+# keep EdgeUpdate disabled, remove any stale v1 fixed-version webview_x64 folder, and export
+# WebView2 SwiftShader flags before dlss_on boots wineserver.
 if [ "$MODE" = nexon ] && [ -d "$WINEPREFIX/drive_c" ]; then
+  export LANG=ko_KR.UTF-8 LC_CTYPE=ko_KR.UTF-8
+  export WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS="--use-gl=swiftshader --use-angle=swiftshader --in-process-gpu --no-sandbox --disable-gpu-sandbox"
   srv="$(prefix_server_dir || true)"
   if [ -z "$srv" ] || [ ! -S "$srv/socket" ]; then
     python3 "$(dirname "${BASH_SOURCE[0]}")/install-nexon.py" --prepare-offline "$WINEPREFIX" 2>/dev/null || true
   fi
 fi
+case "$MODE" in battlenet|d2r|epic|gog|ea|rockstar|ubisoft|nexon) sync_prefix_icu "$ENGINE" "$WINEPREFIX" ;; esac
 # DLSS after the keys above: its first run starts the wineserver (wine reg), and the keys are written only while
 # no server runs.
 case "$MODE" in battlenet|d2r|epic|gog|ea|rockstar|ubisoft|nexon) dlss_on ;; esac
@@ -556,6 +583,7 @@ case "$MODE" in
         STEAM_WATCH=(python3 "$(dirname "${BASH_SOURCE[0]}")/steam_launch.py" watch "$WINEPREFIX/drive_c/Program Files (x86)/Steam" "$STEAM_APP" --seconds 150 --)
       fi
       printf '%s\n' "$ENGINE" > "$WINEPREFIX/.soju-steam-engine"
+      sync_prefix_icu "$ENGINE" "$WINEPREFIX"
       dlss_on
       export CX_APPLEGPTK_LIBD3DSHARED_PATH="$ENGINE/lib/external/libd3dshared.dylib"
       export DYLD_FALLBACK_LIBRARY_PATH="$ENGINE/lib:/usr/lib"
@@ -614,6 +642,7 @@ case "$MODE" in
         fi
       fi
     fi
+    sync_prefix_icu "$STEAM_WINE_ROOT" "$WINEPREFIX"
     # Vulkan games through MoltenVK: compile shaders on every core and keep their source compressed
     # (Detroit: Become Human prepares thousands of pipelines on its first start).
     export MVK_CONFIG_SHOULD_MAXIMIZE_CONCURRENT_COMPILATION=1 MVK_CONFIG_SHADER_COMPRESSION_ALGORITHM=1

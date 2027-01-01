@@ -11,6 +11,8 @@
 #                   so unpolled pseudo-fd device probes never trip assert(poll_users[user] == fd).
 #   winegstreamer/  64/32-bit winegstreamer.dll + winegstreamer.so linked against Soju's
 #                   x86_64 GStreamer runtime (scripts/fetch-gstreamer.py) for game video & audio.
+#   icu/            64/32-bit pure-PE icu.dll, icuuc.dll, icuin.dll + icudtl.dat from upstream
+#                   Wine (wine-11.23) for Windows 10 1903+ / UE5 games that import icu.dll.
 #   dxmt/           DXMT (d3d10core, d3d11, dxgi, winemetal) built from 3Shain/dxmt
 #                   with patches/dxmt-cross-process-window.patch, so the GPU process may
 #                   create a swapchain on that window.
@@ -22,8 +24,9 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 BASE="${SOJU_BASE:-$HOME/.battlenet-macos}"
 WORK="${WORK:-$BASE/build}"
 WINE="$WORK/sources/wine"
-VERSION="${1:-launcher-support-v5}"
+VERSION="${1:-launcher-support-v6}"
 OUT="${OUT:-$WORK/$VERSION}"
+WINE_ICU_TAG="wine-11.23"
 # DXMT master after v0.80: v0.80 lacks ID3D11DeviceContext1::SwapDeviceContextState, which the
 # Rockstar Games Launcher calls at start.
 DXMT_COMMIT="0df86108348bab2aaa5c4610a5eb63a9de9047ac"
@@ -108,10 +111,35 @@ if [ ! -f "$DX/install64/x86_64-unix/winemetal.so" ] || [ ! -d "$DX/install32/i3
     && "$MESON" compile -C build32 && "$MESON" install -C build32 ) >&2
 fi
 
+echo "==> Wine ICU ($WINE_ICU_TAG)" >&2
+WINE_ICU="$WORK/wine-icu"
+if [ ! -d "$WINE_ICU/.git" ]; then
+  git clone --depth 1 --branch "$WINE_ICU_TAG" https://github.com/wine-mirror/wine.git "$WINE_ICU" >&2
+fi
+mkdir -p "$WORK/wine-icu-build"
+if [ ! -f "$WORK/wine-icu-build/Makefile" ]; then
+  ( cd "$WORK/wine-icu-build" && arch -x86_64 "$WINE_ICU/configure" \
+      --enable-archs=i386,x86_64 --without-x --without-freetype --without-gnutls \
+      --without-vulkan --without-gstreamer --disable-tests \
+      CC="clang -arch x86_64" CXX="clang++ -arch x86_64" \
+      CFLAGS="-O2 -Wno-error -mmacosx-version-min=14.0" \
+      CXXFLAGS="-O2 -Wno-error -mmacosx-version-min=14.0" ) >&2
+fi
+( cd "$WORK/wine-icu-build" && arch -x86_64 make -j"$JOBS" \
+    dlls/icu/x86_64-windows/icu.dll dlls/icu/i386-windows/icu.dll \
+    dlls/icuuc/x86_64-windows/icuuc.dll dlls/icuuc/i386-windows/icuuc.dll \
+    dlls/icuin/x86_64-windows/icuin.dll dlls/icuin/i386-windows/icuin.dll ) >&2
+
 rm -rf "$OUT"
 mkdir -p "$OUT/dxmt/x86_64-windows" "$OUT/dxmt/i386-windows" "$OUT/dxmt/x86_64-unix" \
          "$OUT/winegstreamer/x86_64-unix" "$OUT/winegstreamer/x86_64-windows" "$OUT/winegstreamer/i386-windows" \
+         "$OUT/icu/x86_64-windows" "$OUT/icu/i386-windows" \
          "$OUT/licenses"
+for dll in icu icuuc icuin; do
+  x86_64-w64-mingw32-strip --strip-unneeded -o "$OUT/icu/x86_64-windows/$dll.dll" "$WORK/wine-icu-build/dlls/$dll/x86_64-windows/$dll.dll"
+  i686-w64-mingw32-strip --strip-unneeded -o "$OUT/icu/i386-windows/$dll.dll" "$WORK/wine-icu-build/dlls/$dll/i386-windows/$dll.dll"
+done
+cp "$WINE_ICU/nls/icudtl.dat" "$OUT/icu/icudtl.dat"
 for f in d3d10core d3d11 dxgi winemetal; do
   cp "$(find "$DX/install64" -name "$f.dll" | head -1)" "$OUT/dxmt/x86_64-windows/"
   cp "$(find "$DX/install32" -name "$f.dll" | head -1)" "$OUT/dxmt/i386-windows/"
@@ -145,12 +173,16 @@ if otool -L "$OUT/winegstreamer/x86_64-unix/winegstreamer.so" | grep -E '/opt/ho
 fi
 
 cp "$WINE/COPYING.LIB" "$OUT/licenses/Wine-LGPL.txt"
+cp "$WINE_ICU/libs/icucommon/LICENSE" "$OUT/licenses/Unicode-ICU.txt"
 cp "$DX/LICENSE" "$OUT/licenses/DXMT.txt"
 curl -fsSL "$LLVM_LICENSE_URL" -o "$OUT/licenses/LLVM.txt"
+WINE_ICU_REV="$(git -C "$WINE_ICU" rev-parse HEAD)"
 cat > "$OUT/SOURCES.txt" <<EOF
 winemac.so, wineserver, winegstreamer/: Wine from CodeWeavers' crossover-sources-26.3.0.tar.gz
   with the patches scripts/build-engine.sh and patches/engine/0010-wineserver-fd-poll-guard.patch
   apply (https://github.com/BCD1210/soju). Built by scripts/build-launcher-support.sh.
+icu/: Wine $WINE_ICU_TAG ($WINE_ICU_REV), https://gitlab.winehq.org/wine/wine,
+  dlls/{icu,icuuc,icuin}, libs/{icucommon,icui18n} and nls/icudtl.dat (LGPL-2.1-or-later and Unicode-3.0).
 dxmt/: DXMT, https://github.com/3Shain/dxmt at $DXMT_COMMIT, with
   patches/dxmt-cross-process-window.patch. LLVM 15.0.7 is linked into winemetal.so.
 EOF
@@ -158,7 +190,7 @@ EOF
 echo "==> Packing" >&2
 ARCHIVE="$WORK/soju-$VERSION.tar.gz"
 ( cd "$OUT" && COPYFILE_DISABLE=1 tar --uid 0 --gid 0 -czf "$ARCHIVE" \
-    SOURCES.txt winemac.so wineserver winegstreamer licenses dxmt )
+    SOURCES.txt winemac.so wineserver winegstreamer icu licenses dxmt )
 python3 - "$OUT" "$ARCHIVE" "$VERSION" <<'PY'
 import hashlib, json, pathlib, sys
 out, archive, version = pathlib.Path(sys.argv[1]), pathlib.Path(sys.argv[2]), sys.argv[3]
@@ -168,5 +200,5 @@ print(json.dumps({"version": version,
                   "url": "https://github.com/BCD1210/soju/releases/download/%s/%s" % (version, archive.name),
                   "sha256": sha(archive),
                   "files": files,
-                  "notes": "Mac driver (0007-remote-child-layers.patch), wineserver (0010-wineserver-fd-poll-guard.patch), winegstreamer (64/32-bit) and DXMT for the EA app, Rockstar Games Launcher, Ubisoft Connect and Nexon Plug (scripts/launcher-engine.sh). Built by scripts/build-launcher-support.sh."}, indent=2))
+                  "notes": "Mac driver (0007-remote-child-layers.patch), wineserver (0010-wineserver-fd-poll-guard.patch), winegstreamer (64/32-bit), Windows ICU (64/32-bit icu/icuuc/icuin.dll + icudtl.dat) and DXMT for Steam GPTK, EA app, Rockstar Games Launcher, Ubisoft Connect and Nexon Plug. Built by scripts/build-launcher-support.sh."}, indent=2))
 PY
