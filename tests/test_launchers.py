@@ -32,6 +32,7 @@ class LauncherTests(unittest.TestCase):
                 self.assertIn("dxmt/%s/%s.dll" % (arch, dll), m["files"])
             for dll in ("icu", "icuuc", "icuin"):
                 self.assertIn("icu/%s/%s.dll" % (arch, dll), m["files"])
+            self.assertIn("httpapi/%s/httpapi.dll" % arch, m["files"])
 
     def test_play_modes_are_wired(self):
         play = (ROOT / "scripts/play.sh").read_text()

@@ -24,7 +24,7 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 BASE="${SOJU_BASE:-$HOME/.battlenet-macos}"
 WORK="${WORK:-$BASE/build}"
 WINE="$WORK/sources/wine"
-VERSION="${1:-launcher-support-v6}"
+VERSION="${1:-launcher-support-v7}"
 OUT="${OUT:-$WORK/$VERSION}"
 WINE_ICU_TAG="wine-11.23"
 # DXMT master after v0.80: v0.80 lacks ID3D11DeviceContext1::SwapDeviceContextState, which the
@@ -44,6 +44,10 @@ grep -q WM_MACDRV_PLACE_REMOTE_LAYER "$WINE/dlls/winemac.drv/macdrv.h" \
 if ! patch -p1 -R -s -f --dry-run -d "$WINE" < "$ROOT/patches/engine/0010-wineserver-fd-poll-guard.patch" >/dev/null 2>&1; then
   echo "==> Applying patches/engine/0010-wineserver-fd-poll-guard.patch" >&2
   patch -p1 -s -d "$WINE" < "$ROOT/patches/engine/0010-wineserver-fd-poll-guard.patch"
+fi
+if ! patch -p1 -R -s -f --dry-run -d "$WINE" < "$ROOT/patches/engine/0011-httpapi-initialize-and-cancel.patch" >/dev/null 2>&1; then
+  echo "==> Applying patches/engine/0011-httpapi-initialize-and-cancel.patch" >&2
+  patch -p1 -s -d "$WINE" < "$ROOT/patches/engine/0011-httpapi-initialize-and-cancel.patch"
 fi
 
 echo "==> Ensuring GStreamer runtime ($BASE/gstreamer)" >&2
@@ -78,12 +82,14 @@ if ! grep -q '^dlls/winegstreamer/winegstreamer\.so:' "$WORK/wine-build/Makefile
     && sed -i '' 's|#define SONAME_LIBGNUTLS.*|#define SONAME_LIBGNUTLS "libgnutls.30.dylib"|' include/config.h ) >&2
 fi
 
-echo "==> Building winemac.so, wineserver and winegstreamer" >&2
+echo "==> Building winemac.so, wineserver, httpapi and winegstreamer" >&2
 JOBS="$(sysctl -n hw.ncpu)"
 ( cd "$WORK/wine-build" && arch -x86_64 make -j"$JOBS" \
     GSTREAMER_CFLAGS="$GST_CFLAGS" GSTREAMER_LIBS="$GST_LIBS" \
     dlls/winemac.drv/winemac.so \
     server/wineserver \
+    dlls/httpapi/x86_64-windows/httpapi.dll \
+    dlls/httpapi/i386-windows/httpapi.dll \
     dlls/winegstreamer/winegstreamer.so \
     dlls/winegstreamer/x86_64-windows/winegstreamer.dll \
     dlls/winegstreamer/i386-windows/winegstreamer.dll ) >&2
@@ -133,8 +139,11 @@ fi
 rm -rf "$OUT"
 mkdir -p "$OUT/dxmt/x86_64-windows" "$OUT/dxmt/i386-windows" "$OUT/dxmt/x86_64-unix" \
          "$OUT/winegstreamer/x86_64-unix" "$OUT/winegstreamer/x86_64-windows" "$OUT/winegstreamer/i386-windows" \
+         "$OUT/httpapi/x86_64-windows" "$OUT/httpapi/i386-windows" \
          "$OUT/icu/x86_64-windows" "$OUT/icu/i386-windows" \
          "$OUT/licenses"
+x86_64-w64-mingw32-strip --strip-unneeded -o "$OUT/httpapi/x86_64-windows/httpapi.dll" "$WORK/wine-build/dlls/httpapi/x86_64-windows/httpapi.dll"
+i686-w64-mingw32-strip --strip-unneeded -o "$OUT/httpapi/i386-windows/httpapi.dll" "$WORK/wine-build/dlls/httpapi/i386-windows/httpapi.dll"
 for dll in icu icuuc icuin; do
   x86_64-w64-mingw32-strip --strip-unneeded -o "$OUT/icu/x86_64-windows/$dll.dll" "$WORK/wine-icu-build/dlls/$dll/x86_64-windows/$dll.dll"
   i686-w64-mingw32-strip --strip-unneeded -o "$OUT/icu/i386-windows/$dll.dll" "$WORK/wine-icu-build/dlls/$dll/i386-windows/$dll.dll"
@@ -178,9 +187,10 @@ cp "$DX/LICENSE" "$OUT/licenses/DXMT.txt"
 curl -fsSL "$LLVM_LICENSE_URL" -o "$OUT/licenses/LLVM.txt"
 WINE_ICU_REV="$(git -C "$WINE_ICU" rev-parse HEAD)"
 cat > "$OUT/SOURCES.txt" <<EOF
-winemac.so, wineserver, winegstreamer/: Wine from CodeWeavers' crossover-sources-26.3.0.tar.gz
-  with the patches scripts/build-engine.sh and patches/engine/0010-wineserver-fd-poll-guard.patch
-  apply (https://github.com/BCD1210/soju). Built by scripts/build-launcher-support.sh.
+winemac.so, wineserver, httpapi/, winegstreamer/: Wine from CodeWeavers' crossover-sources-26.3.0.tar.gz
+  with the patches scripts/build-engine.sh, patches/engine/0010-wineserver-fd-poll-guard.patch and
+  patches/engine/0011-httpapi-initialize-and-cancel.patch apply (https://github.com/BCD1210/soju).
+  Built by scripts/build-launcher-support.sh.
 icu/: Wine $WINE_ICU_TAG ($WINE_ICU_REV), https://gitlab.winehq.org/wine/wine,
   dlls/{icu,icuuc,icuin}, libs/{icucommon,icui18n} and nls/icudtl.dat (LGPL-2.1-or-later and Unicode-3.0).
 dxmt/: DXMT, https://github.com/3Shain/dxmt at $DXMT_COMMIT, with
@@ -190,7 +200,7 @@ EOF
 echo "==> Packing" >&2
 ARCHIVE="$WORK/soju-$VERSION.tar.gz"
 ( cd "$OUT" && COPYFILE_DISABLE=1 tar --uid 0 --gid 0 -czf "$ARCHIVE" \
-    SOURCES.txt winemac.so wineserver winegstreamer icu licenses dxmt )
+    SOURCES.txt winemac.so wineserver httpapi winegstreamer icu licenses dxmt )
 python3 - "$OUT" "$ARCHIVE" "$VERSION" <<'PY'
 import hashlib, json, pathlib, sys
 out, archive, version = pathlib.Path(sys.argv[1]), pathlib.Path(sys.argv[2]), sys.argv[3]

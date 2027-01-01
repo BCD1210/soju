@@ -164,6 +164,12 @@ for l in "ea|EA app|Program Files/Electronic Arts/EA Desktop" \
       [ -f "$BASE/nexon-bottle/drive_c/ProgramData/Nexon/NexonLauncher/x64/NexonLauncher64.exe" ] \
         && pass "Nexon Launcher service binary (NexonLauncher64.exe) present" \
         || warn "NexonLauncher64.exe missing from nexon-bottle (upgrade: soju nexon-install)"
+      [ -f "$BASE/nexon-bottle/drive_c/ProgramData/Nexon/Common/nmconew64.dll" ] \
+        && pass "Nexon Messenger SSO runtime (nmconew64.dll) present" \
+        || warn "nmconew64.dll missing from nexon-bottle (upgrade: soju nexon-install)"
+      [ -f "$BASE/nexon-bottle/drive_c/ProgramData/Nexon/NGS/NGService.exe" ] \
+        && pass "Nexon Game Security service (NGService.exe) registered" \
+        || warn "NGService.exe not registered in nexon-bottle (upgrade: soju nexon-install)"
       if [ -e "$BASE/nexon-bottle/drive_c/ProgramData/Nexon/NGM/webview_x64" ] \
          || [ -e "$BASE/nexon-bottle/drive_c/ProgramData/Nexon/NGM/webview_x86" ]; then
         warn "Stale fixed-version WebView2 folder present in NGM (blocks post-2FA game launch; repair: soju nexon-install)"

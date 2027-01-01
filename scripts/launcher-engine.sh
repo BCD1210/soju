@@ -76,6 +76,9 @@ PL
     done
   fi
   for arch in x86_64-windows i386-windows; do
+    [ -f "$SUPPORT/httpapi/$arch/httpapi.dll" ] && cp -f "$SUPPORT/httpapi/$arch/httpapi.dll" "$L/$arch/httpapi.dll"
+  done
+  for arch in x86_64-windows i386-windows; do
     for f in d3d10core d3d11 dxgi winemetal; do
       rm -f "$L/$arch/$f.dll"; cp "$SUPPORT/dxmt/$arch/$f.dll" "$L/$arch/$f.dll"
     done

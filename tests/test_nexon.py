@@ -2,6 +2,8 @@
 import importlib.util
 import os
 from pathlib import Path
+import subprocess
+import sys
 import tempfile
 import unittest
 from urllib.parse import unquote
@@ -19,9 +21,42 @@ def _load(name, rel):
 nexon_url = _load("nexon_url", "scripts/nexon-url.py")
 install_nexon = _load("install_nexon", "scripts/install-nexon.py")
 game_library = _load("game_library", "scripts/game-library.py")
+nexon_trace = _load("nexon_trace", "scripts/nexon-trace.py")
 
 
 class NexonTests(unittest.TestCase):
+    def test_trace_correlates_process_and_exception_without_arguments(self):
+        trace = nexon_trace.TraceContext()
+        loaded = trace.event('00f0:00f4:trace:loaddll:build_module Loaded L"C:\\FC\\fclauncher.exe"')
+        self.assertIn("fclauncher.exe", loaded)
+        exc = trace.event('00f0:00f4:trace:seh:dispatch_exception code=c0000005 addr=0000000140305546')
+        self.assertEqual(exc[-3:], ("pid=00f0", "tid=00f4", "fclauncher.exe"))
+        trace.event('00f0:00f4:trace:seh:calling handler at 1234 code=c0000005 flags=0')
+        ret = trace.event('00f0:00f4:trace:seh:handler at 1234 returned ffffffff')
+        self.assertEqual(ret[:4], ("seh-handler-return", "vectored", "c0000005", "ffffffff"))
+        command = trace.event('00a0:00a4:trace:process:CreateProcessInternalW app fclauncher.exe cmdline -gamecode:123 -launchgame -token:PRIVATE_TOKEN')
+        self.assertEqual(command[:3], ("process-command", "fclauncher.exe", "launchgame,gamecode,token"))
+        self.assertNotIn("PRIVATE_TOKEN", repr(command))
+        nexon_command = trace.event('00a0:00a4:trace:process:CreateProcessInternalW app fclauncher.exe cmdline /nexonpassport:PRIVATE_TOKEN /sessionid:PRIVATE_ID')
+        self.assertEqual(nexon_command[:3], ("process-command", "fclauncher.exe", "nexonpassport,sessionid"))
+        self.assertNotIn("PRIVATE_", repr(nexon_command))
+
+    def test_trace_only_records_structured_fields(self):
+        secret = "passport=PRIVATE_TOKEN"
+        line = '0024:trace:seh:dispatch_exception code=c0000005 flags=0 addr=0000000140001234 ' + secret
+        self.assertEqual(nexon_trace.diagnostic_event(line),
+                         ("exception", "c0000005", "0000000140001234"))
+        self.assertIsNone(nexon_trace.diagnostic_event(secret))
+        with tempfile.TemporaryDirectory() as tmp:
+            result = subprocess.run(
+                [sys.executable, str(ROOT / "scripts/nexon-trace.py")],
+                input=(line + "\n") * 100, text=True, capture_output=True, check=True,
+                env={**os.environ, "SOJU_BASE": tmp})
+            logs = list((Path(tmp) / "logs").glob("nexon-runtime-trace-*.log"))
+            self.assertEqual(len(logs), 1)
+            self.assertEqual(logs[0].stat().st_mode & 0o777, 0o600)
+            self.assertNotIn("PRIVATE_TOKEN", logs[0].read_text() + result.stderr)
+            self.assertEqual(len(logs[0].read_text().splitlines()), nexon_trace.MAX_REPEATS)
     def test_direct_ngm_and_ngmj_urls_route_to_ngm64(self):
         for scheme in ("ngm", "ngmj"):
             raw = f"{scheme}://launch/ -mode%3Alaunch%20-game%3A%27106566%27"
@@ -123,6 +158,22 @@ class NexonTests(unittest.TestCase):
         self.assertIn('"SIG.exe"=', install_nexon.REGISTRY_CONTENT)
         self.assertIn("--in-process-gpu", install_nexon.REGISTRY_CONTENT)
         self.assertIn("fczf.exe\\DllOverrides", install_nexon.REGISTRY_CONTENT)
+
+    def test_offline_repair_replaces_malformed_http_dependency(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            reg = Path(tmp) / "system.reg"
+            reg.write_text(
+                r"[System\\CurrentControlSet\\Services\\Nexon Launcher]" + "\n"
+                + r'"DependOnService"=str(7):"H\0T\0T\0P\0\0\0\0"' + "\n"
+                + '"Start"=dword:00000002\n',
+                encoding="utf-8",
+            )
+            self.assertTrue(install_nexon.disable_services_offline(reg))
+            repaired = reg.read_text(encoding="utf-8")
+            self.assertIn(r'"DependOnService"=str(7):"HTTP\0"', repaired)
+            self.assertNotIn(r'H\0T\0T\0P', repaired)
+            self.assertFalse(install_nexon.disable_services_offline(reg))
+            self.assertNotIn('"DependOnService"=hex(7)', install_nexon.REGISTRY_CONTENT)
 
     def test_library_discovers_installed_nexon_games_and_passes_gamecode(self):
         with tempfile.TemporaryDirectory() as tmp:

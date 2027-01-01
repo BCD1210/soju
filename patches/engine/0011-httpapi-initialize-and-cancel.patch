@@ -1,0 +1,82 @@
+--- a/dlls/httpapi/httpapi.spec
++++ b/dlls/httpapi/httpapi.spec
+@@ -1,7 +1,7 @@
+ @ stub HttpAddFragmentToCache
+ @ stdcall HttpAddUrl(ptr wstr ptr)
+ @ stdcall HttpAddUrlToUrlGroup(int64 wstr int64 long)
+-@ stub HttpCancelHttpRequest
++@ stdcall HttpCancelHttpRequest(ptr int64 ptr)
+ @ stdcall HttpCloseRequestQueue(ptr)
+ @ stdcall HttpCloseServerSession(int64)
+ @ stdcall HttpCloseUrlGroup(int64)
+@@ -30,7 +30,7 @@
+ @ stdcall HttpSetServerSessionProperty(int64 long ptr long)
+ @ stdcall HttpSetServiceConfiguration(ptr long ptr long ptr)
+ @ stdcall HttpSetUrlGroupProperty(int64 long ptr long)
+-@ stub HttpShutdownRequestQueue
++@ stdcall HttpShutdownRequestQueue(ptr)
+ @ stdcall HttpTerminate(long ptr)
+ @ stub HttpWaitForDemandStart
+ @ stub HttpWaitForDisconnect
+--- a/dlls/httpapi/httpapi_main.c
++++ b/dlls/httpapi/httpapi_main.c
+@@ -45,27 +45,28 @@ WINE_DEFAULT_DEBUG_CHANNEL(http);
+ ULONG WINAPI HttpInitialize(HTTPAPI_VERSION version, ULONG flags, void *reserved)
+ {
+     SC_HANDLE manager, service;
++    SERVICE_STATUS status;
+ 
+     TRACE("version %u.%u, flags %#lx, reserved %p.\n", version.HttpApiMajorVersion,
+             version.HttpApiMinorVersion, flags, reserved);
+ 
+     if (flags & ~HTTP_INITIALIZE_SERVER)
+-    {
+         FIXME("Unhandled flags %#lx.\n", flags);
++    if (!(flags & HTTP_INITIALIZE_SERVER))
+         return ERROR_SUCCESS;
+-    }
+ 
+     if (!(manager = OpenSCManagerW(NULL, NULL, SC_MANAGER_CONNECT)))
+         return GetLastError();
+ 
+-    if (!(service = OpenServiceW(manager, L"http", SERVICE_START)))
++    if (!(service = OpenServiceW(manager, L"http", SERVICE_QUERY_STATUS | SERVICE_START)))
+     {
+         ERR("Failed to open HTTP service, error %lu.\n", GetLastError());
+         CloseServiceHandle(manager);
+         return GetLastError();
+     }
+ 
+-    if (!StartServiceW(service, 0, NULL) && GetLastError() != ERROR_SERVICE_ALREADY_RUNNING)
++    if ((!QueryServiceStatus(service, &status) || status.dwCurrentState != SERVICE_RUNNING) &&
++        !StartServiceW(service, 0, NULL) && GetLastError() != ERROR_SERVICE_ALREADY_RUNNING)
+     {
+         ERR("Failed to start HTTP service, error %lu.\n", GetLastError());
+         CloseServiceHandle(service);
+@@ -891,3 +892,26 @@ ULONG WINAPI HttpSetServerSessionProperty(HTTP_SERVER_SESSION_ID id,
+             return ERROR_CALL_NOT_IMPLEMENTED;
+     }
+ }
++
++/***********************************************************************
++ *        HttpCancelHttpRequest     (HTTPAPI.@)
++ */
++ULONG WINAPI HttpCancelHttpRequest(HANDLE queue, HTTP_REQUEST_ID id, OVERLAPPED *ovl)
++{
++    FIXME("(%p, %s, %p): cancelling pending request queue I/O.\n",
++            queue, wine_dbgstr_longlong(id), ovl);
++    if (queue)
++        CancelIoEx(queue, ovl);
++    return ERROR_SUCCESS;
++}
++
++/***********************************************************************
++ *        HttpShutdownRequestQueue     (HTTPAPI.@)
++ */
++ULONG WINAPI HttpShutdownRequestQueue(HANDLE queue)
++{
++    TRACE("(%p)\n", queue);
++    if (queue)
++        CancelIoEx(queue, NULL);
++    return ERROR_SUCCESS;
++}

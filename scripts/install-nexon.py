@@ -34,7 +34,7 @@ import urllib.request
 import xml.etree.ElementTree as ET
 import zipfile
 
-NEXON_STAMP_VERSION = "3"
+NEXON_STAMP_VERSION = "4"
 NEXON_CDN = "https://platform.nexon.com"
 PLUG_NFO_URL = f"{NEXON_CDN}/NexonPlug/Install/InstallData/NexonPlug.nfo"
 PLUG_FALLBACK_ARCHIVE = "65538.z00"
@@ -43,6 +43,8 @@ NGM_UPDATE_URL = f"{NEXON_CDN}/NGM/Json/NGMUpdateInfo.json"
 NGM_EXTENSION_URL = f"{NEXON_CDN}/NGM/Json/NGMExtensionInfo.json"
 NGM_EXTERNAL_XML_URL = f"{NEXON_CDN}/NGM/XML/ExternalDll.xml"
 NGM_RESOURCE_URL = f"{NEXON_CDN}/NGM/Json/NGMResourceInfo.json"
+MESSENGER_XML_URL = f"{NEXON_CDN}/Messenger/version_ngm.xml"
+NEXONLINK_JSON_URL = f"{NEXON_CDN}/Messenger/version_nexonlink.json"
 NEXON_FONT_URL = f"{NEXON_CDN}/NGM/Bin/NEXONLv1GothicRegular.ttf.gz"
 
 WV2_APPGUID = "{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}"
@@ -182,9 +184,16 @@ def disable_services_offline(system_reg: Path, services=None) -> bool:
             else:
                 suffix = "" if body.endswith("\n") or not body else "\n"
                 new_body = body + suffix + desired + "\n"
-            if add_dep and not re.search(r'^"DependOnService"=', new_body, flags=re.MULTILINE):
-                suffix = "" if new_body.endswith("\n") or not new_body else "\n"
-                new_body = new_body + suffix + '"DependOnService"=str(7):"HTTP\\0"\n'
+            if add_dep:
+                # Write Wine's native MULTI_SZ representation directly; importing hex(7)
+                # via ASCII .reg files leaves embedded NULs between characters.
+                dependency = '"DependOnService"=str(7):"HTTP\\0"'
+                dep_pat = r'^"DependOnService"=[^\n]*(?:\n[ \t]+[0-9a-fA-F,\\]+[ \t]*)*'
+                if re.search(dep_pat, new_body, flags=re.MULTILINE):
+                    new_body = re.sub(dep_pat, lambda _: dependency, new_body, flags=re.MULTILINE)
+                else:
+                    suffix = "" if new_body.endswith("\n") or not new_body else "\n"
+                    new_body = new_body + suffix + dependency + "\n"
             return header + new_body
 
         updated = pattern.sub(_patch_block, updated)
@@ -256,6 +265,11 @@ def is_nexon_ready(prefix: Path) -> bool:
         drive_c / "ProgramData/Nexon/NGM/nxDownload64.dll",
         drive_c / "ProgramData/Nexon/NGM/nxDownloadV5u_64.dll",
         drive_c / "ProgramData/Nexon/NexonLauncher/x64/NexonLauncher64.exe",
+        drive_c / "ProgramData/Nexon/Common/nmconew.dll",
+        drive_c / "ProgramData/Nexon/Common/nmconew64.dll",
+        drive_c / "ProgramData/Nexon/Common/NMService.exe",
+        drive_c / "ProgramData/Nexon/Common/nexonlink-sdk64.dll",
+        drive_c / "ProgramData/Nexon/NGS/NGService.exe",
     ]
     if not all(p.is_file() and p.stat().st_size > 0 for p in required):
         return False
@@ -389,6 +403,74 @@ def install_files(prefix: Path) -> None:
                     target.symlink_to(src_font)
                 except OSError:
                     pass
+
+    install_messenger_common(prefix)
+
+
+def install_messenger_common(prefix: Path) -> None:
+    """Pre-install Nexon Messenger Common SSO modules (nmconew/nmconew64/NMService/nexonlink-sdk64)."""
+    drive_c = prefix / "drive_c"
+    nexon_data = drive_c / "ProgramData/Nexon"
+    common_dir = nexon_data / "Common"
+    common_dir.mkdir(parents=True, exist_ok=True)
+    for stale_tmp in common_dir.glob("*.tmp"):
+        stale_tmp.unlink(missing_ok=True)
+
+    print("==> Downloading Nexon Messenger Common & NexonLink SSO libraries…", flush=True)
+    msg_xml = _fetch(MESSENGER_XML_URL, timeout=30).decode("utf-8-sig")
+    msg_root = ET.fromstring(msg_xml)
+    for elem in list(msg_root):
+        remote = (elem.attrib.get("RemoteFilePath") or "").strip()
+        local_rel = (elem.attrib.get("LocalPath") or "").strip()
+        if not remote or not local_rel:
+            continue
+        if not remote.startswith(("http://", "https://")):
+            remote = f"{NEXON_CDN}/{remote.lstrip('/')}"
+        dest = _safe_join(drive_c / "ProgramData", local_rel)
+        expected_size = int(elem.attrib.get("size") or 0)
+        if dest.is_file() and expected_size > 0 and dest.stat().st_size == expected_size:
+            continue
+        data = _fetch(remote, timeout=120)
+        if remote.lower().endswith(".gz"):
+            data = gzip.decompress(data)
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        dest.write_bytes(data)
+
+    plug_nmco = drive_c / "Nexon/NexonPlug/nmconew.dll"
+    common_nmco = common_dir / "nmconew.dll"
+    if common_nmco.is_file() and plug_nmco.parent.is_dir() and not plug_nmco.is_file():
+        shutil.copy2(common_nmco, plug_nmco)
+
+    link_manifest = json.loads(_fetch(NEXONLINK_JSON_URL, timeout=30).decode("utf-8-sig"))
+    for item in link_manifest.get("nexonlink-sdk", []):
+        remote = (item.get("RemoteFilePath") or "").strip()
+        local_rel = (item.get("LocalPath") or "").strip()
+        if not remote or not local_rel:
+            continue
+        if not remote.startswith(("http://", "https://")):
+            remote = f"{NEXON_CDN}/{remote.lstrip('/')}"
+        dest = _safe_join(drive_c / "ProgramData", local_rel)
+        expected_size = int(item.get("size") or 0)
+        if dest.is_file() and expected_size > 0 and dest.stat().st_size == expected_size:
+            continue
+        data = _fetch(remote, timeout=180)
+        if remote.lower().endswith(".gz"):
+            data = gzip.decompress(data)
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        dest.write_bytes(data)
+
+
+def install_ngs_service(prefix: Path, engine: Path) -> None:
+    """Run Nexon's official grap\\NGService.exe -install (as NGService_Install.bat does)."""
+    grap_svc = prefix / "drive_c/Nexon/NexonPlug/grap/NGService.exe"
+    if not grap_svc.is_file():
+        return
+    env = _wine_env(prefix, engine)
+    print("==> Registering official Nexon Game Security Windows service (NGService)…", flush=True)
+    subprocess.run([str(engine / "bin/wine"), r"C:\Nexon\NexonPlug\grap\NGService.exe", "-install"],
+                   env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False)
+    subprocess.run([str(engine / "bin/wineserver"), "-w"],
+                   env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False)
 
 
 def install_wine_mono(prefix: Path, engine: Path) -> None:
@@ -637,7 +719,6 @@ REGISTRY_CONTENT = f"""Windows Registry Editor Version 5.00
 "Start"=dword:00000001
 
 [HKEY_LOCAL_MACHINE\\SYSTEM\\CurrentControlSet\\Services\\Nexon Launcher]
-"DependOnService"=hex(7):48,00,54,00,54,00,50,00,00,00,00,00
 "DisplayName"="Nexon Launcher"
 "ErrorControl"=dword:00000001
 "ImagePath"="\\"C:\\\\ProgramData\\\\Nexon\\\\NexonLauncher\\\\x64\\\\NexonLauncher64.exe\\""
@@ -722,6 +803,7 @@ def main(argv=None):
     install_files(prefix)
     install_wine_mono(prefix, engine)
     install_webview2(prefix, engine)
+    install_ngs_service(prefix, engine)
     sync_native_d3dcompiler(prefix)
     apply_registry(prefix, engine)
 

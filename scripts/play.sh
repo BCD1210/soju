@@ -167,6 +167,16 @@ sync_prefix_icu() {
       cp -cf "$eng/lib/wine/i386-windows/$d.dll" "$win/syswow64/$d.dll" 2>/dev/null || cp -f "$eng/lib/wine/i386-windows/$d.dll" "$win/syswow64/$d.dll"
     fi
   done
+  if [ -f "$eng/.soju-launcher-engine" ]; then
+    if [ -f "$eng/lib/wine/x86_64-windows/httpapi.dll" ] && \
+       { [ ! -f "$win/system32/httpapi.dll" ] || ! cmp -s "$eng/lib/wine/x86_64-windows/httpapi.dll" "$win/system32/httpapi.dll"; }; then
+      cp -cf "$eng/lib/wine/x86_64-windows/httpapi.dll" "$win/system32/httpapi.dll" 2>/dev/null || cp -f "$eng/lib/wine/x86_64-windows/httpapi.dll" "$win/system32/httpapi.dll"
+    fi
+    if [ -d "$win/syswow64" ] && [ -f "$eng/lib/wine/i386-windows/httpapi.dll" ] && \
+       { [ ! -f "$win/syswow64/httpapi.dll" ] || ! cmp -s "$eng/lib/wine/i386-windows/httpapi.dll" "$win/syswow64/httpapi.dll"; }; then
+      cp -cf "$eng/lib/wine/i386-windows/httpapi.dll" "$win/syswow64/httpapi.dll" 2>/dev/null || cp -f "$eng/lib/wine/i386-windows/httpapi.dll" "$win/syswow64/httpapi.dll"
+    fi
+  fi
 }
 
 export WINEDEBUG="${WINEDEBUG:-fixme-all}"
@@ -502,19 +512,27 @@ case "$MODE" in
     ENGINE="$ENGINE" bash "$(dirname "${BASH_SOURCE[0]}")/no-proxy-autodetect.sh" || true
     pgrep -f "soju-reaper.sh $WINEPREFIX" >/dev/null 2>&1 || \
       { [ -x "$REAPER" ] && ( "$REAPER" "$WINEPREFIX" "$ENGINE/bin/wineserver" nexon >/dev/null 2>&1 & ); }
+    nexon_wine() {
+      if [ "${SOJU_NEXON_TRACE:-0}" = 1 ]; then
+        export WINEDEBUG="fixme-all,err+all,+pid,+seh,+loaddll,+process"
+        exec "$ENGINE/bin/wine" "$@" \
+          2> >("$(command -v python3)" "$(dirname "${BASH_SOURCE[0]}")/nexon-trace.py")
+      fi
+      exec "$ENGINE/bin/wine" "$@"
+    }
     if [[ "${2:-}" =~ ^(ngm|ngmj|nexonplug):// ]]; then
       NEXON_TARGET=()
       while IFS= read -r line; do NEXON_TARGET+=("$line"); done < <(
         python3 "$(dirname "${BASH_SOURCE[0]}")/nexon-url.py" "$2"
       )
       [[ "${#NEXON_TARGET[@]}" -eq 2 ]] || exit 1
-      exec "$ENGINE/bin/wine" "${NEXON_TARGET[0]}" "${NEXON_TARGET[1]}"
+      nexon_wine "${NEXON_TARGET[0]}" "${NEXON_TARGET[1]}"
     fi
     NEXON_ARGS=()
     for arg in "${@:2}"; do
       [ "$arg" = "--from-library" ] || NEXON_ARGS+=("$arg")
     done
-    exec "$ENGINE/bin/wine" "C:\\Nexon\\NexonPlug\\NexonPlug.exe" --no-first-run --disable-gpu-sandbox ${NEXON_ARGS[@]+"${NEXON_ARGS[@]}"}
+    nexon_wine "C:\\Nexon\\NexonPlug\\NexonPlug.exe" --no-first-run --disable-gpu-sandbox ${NEXON_ARGS[@]+"${NEXON_ARGS[@]}"}
     ;;
   nexon-kill)   # Stop everything in the Nexon bottle
     pkill -f "soju-reaper.sh $WINEPREFIX" 2>/dev/null || true
