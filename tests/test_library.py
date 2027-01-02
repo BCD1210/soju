@@ -408,6 +408,37 @@ class LibraryTests(unittest.TestCase):
             self.assertEqual(result.returncode, expected)
             self.assertIn(message, result.stdout)
 
+    def test_gog_launch_restores_dyld_fallback_library_path_stripped_by_sip(self):
+        engine = self.base / 'cx26-engine'
+        (engine / 'bin').mkdir(parents=True)
+        (engine / 'lib').mkdir(parents=True)
+        wine = engine / 'bin/wine'
+        src = self.base / 'fake_wine.c'
+        src.write_text('#include <stdio.h>\n#include <stdlib.h>\n'
+                       'int main(void){const char *p=getenv("DYLD_FALLBACK_LIBRARY_PATH");'
+                       'puts(p?p:"missing");return 0;}\n')
+        subprocess.run(['cc', str(src), '-o', str(wine)], check=True)
+        base_env = {k: v for k, v in os.environ.items()
+                    if k not in ('DYLD_FALLBACK_LIBRARY_PATH', 'SOJU_DYLD_FALLBACK_LIBRARY_PATH')}
+        runners = [['/usr/bin/env', 'python3']]
+        if Path('/usr/bin/python3').is_file():
+            runners.append(['/usr/bin/python3'])
+        for runner in runners:
+            # 1) Standalone invocation via SIP-protected binary derives <engine>/lib:/usr/lib from argv[1].
+            derived = subprocess.run([*runner, str(ROOT / 'scripts/gog-launch.py'), str(wine)],
+                                     env={**base_env, 'DYLD_FALLBACK_LIBRARY_PATH': '/stripped-by-sip'},
+                                     capture_output=True, text=True)
+            self.assertEqual(derived.returncode, 0, derived.stderr)
+            self.assertEqual(derived.stdout.strip(), f"{engine / 'lib'}:/usr/lib")
+            # 2) play.sh invocation preserves full $ENGINE/lib:$CX_GST/lib:/usr/lib via SOJU_DYLD_FALLBACK_LIBRARY_PATH.
+            want = f"{engine / 'lib'}:{self.base / 'gstreamer/lib'}:/usr/lib"
+            carried = subprocess.run([*runner, str(ROOT / 'scripts/gog-launch.py'), str(wine)],
+                                     env={**base_env, 'DYLD_FALLBACK_LIBRARY_PATH': want,
+                                          'SOJU_DYLD_FALLBACK_LIBRARY_PATH': want},
+                                     capture_output=True, text=True)
+            self.assertEqual(carried.returncode, 0, carried.stderr)
+            self.assertEqual(carried.stdout.strip(), want)
+
     def test_offline_external_library_shows_a_warning(self):
         prefix = self.base / 'steam-bottle'
         self.put(prefix / 'drive_c/Program Files (x86)/Steam/steamapps/libraryfolders.vdf',

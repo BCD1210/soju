@@ -217,6 +217,9 @@ if [ -f "$CX_GST/.soju-gstreamer" ]; then
 else
   export DYLD_FALLBACK_LIBRARY_PATH="$ENGINE/lib:/usr/lib"
 fi
+# Survives macOS SIP DYLD_* stripping across /usr/bin/python3 and /usr/bin/env (#315).
+export SOJU_DYLD_FALLBACK_LIBRARY_PATH="$DYLD_FALLBACK_LIBRARY_PATH"
+DYLD_REOPEN_ENV="DYLD_FALLBACK_LIBRARY_PATH='${DYLD_FALLBACK_LIBRARY_PATH//\'/\'\\\'\'}'"
 
 # Agent signature-check fix: sync the signed exe into each versioned subfolder
 BN="$WINEPREFIX/drive_c/Program Files (x86)/Battle.net"
@@ -351,7 +354,7 @@ case "$MODE" in
     # Battle.net.exe, which hands off to the running one and shows its window.
     BN_EXE="C:\\Program Files (x86)\\Battle.net\\Battle.net.exe"
     BN_ARGS="--disable-gpu-compositing --from-launcher --in-process-gpu --use-gl=swiftshader"
-    export WINE_DOCK_REOPEN_CMD="'$ENGINE/bin/wine' '$BN_EXE' $BN_ARGS"
+    export WINE_DOCK_REOPEN_CMD="$DYLD_REOPEN_ENV '$ENGINE/bin/wine' '$BN_EXE' $BN_ARGS"
     # Play from the library passes --exec="launch <game>". A Battle.net that is already open takes it and starts
     # the game; one that is just starting drops it and stops at its own Play button (seen 2026-11-22: signed in,
     # "What's New?" on top, no LaunchBinary in its log). So after a cold start the same request is sent again once
@@ -409,7 +412,7 @@ case "$MODE" in
     # its "minimized" state and the window comes back unresponsive. A Dock-icon
     # click therefore replays the tray double-click into the launcher instead
     # (tools/soju-epic-restore.c, built by create-epic-bottle.sh).
-    export WINE_DOCK_REOPEN_CMD="'$ENGINE/bin/wine' '${SOJU_BASE:-$HOME/.battlenet-macos}/epic-support/soju-epic-restore.exe'"
+    export WINE_DOCK_REOPEN_CMD="$DYLD_REOPEN_ENV '$ENGINE/bin/wine' '${SOJU_BASE:-$HOME/.battlenet-macos}/epic-support/soju-epic-restore.exe'"
     # The EOS overlay (EOSOVH-*-Shipping.dll, loaded by the EOS SDK into every
     # game, plus a CEF renderer tree beside it) is off by default, like Steam's
     # gameoverlayrenderer. It draws inside the game's own process, so when one
@@ -464,7 +467,7 @@ case "$MODE" in
     # same WM_COPYDATA "restore" message a second GalaxyClient.exe instance
     # would send, without paying for a whole second client start-up
     # (tools/soju-gog-restore.c, built by create-gog-bottle.sh).
-    export WINE_DOCK_REOPEN_CMD="'$ENGINE/bin/wine' '${SOJU_BASE:-$HOME/.battlenet-macos}/gog-support/soju-gog-restore.exe'"
+    export WINE_DOCK_REOPEN_CMD="$DYLD_REOPEN_ENV '$ENGINE/bin/wine' '${SOJU_BASE:-$HOME/.battlenet-macos}/gog-support/soju-gog-restore.exe'"
     exec python3 "$(dirname "${BASH_SOURCE[0]}")/gog-launch.py" "$ENGINE/bin/wine" "$GOG" "${@:2}"
     ;;
   gog-kill)    # Stop everything in the GOG bottle
@@ -605,6 +608,7 @@ case "$MODE" in
       dlss_on
       export CX_APPLEGPTK_LIBD3DSHARED_PATH="$ENGINE/lib/external/libd3dshared.dylib"
       export DYLD_FALLBACK_LIBRARY_PATH="$ENGINE/lib:/usr/lib"
+      export SOJU_DYLD_FALLBACK_LIBRARY_PATH="$DYLD_FALLBACK_LIBRARY_PATH"
       # The Rockstar Games Library Service starts slowly under Rosetta; Wine stops waiting after 10 s by default
       # (create-launcher-bottle.sh sets the same for the Rockstar bottle).
       if [ ! -f "$WINEPREFIX/.soju-services-timeout" ]; then
@@ -694,7 +698,8 @@ case "$MODE" in
     # Everything that touches the Steam prefix runs without the CX engine
     # environment (wine-stable has its own dylibs and no msync), the first
     # process included: it is the one that boots the wineserver.
-    STEAM_ENV=(env -u DYLD_FALLBACK_LIBRARY_PATH -u CX_ACTIVE_GRAPHICS_BACKEND -u CX_GRAPHICS_BACKEND
+    unset SOJU_DYLD_FALLBACK_LIBRARY_PATH
+    STEAM_ENV=(env -u DYLD_FALLBACK_LIBRARY_PATH -u SOJU_DYLD_FALLBACK_LIBRARY_PATH -u CX_ACTIVE_GRAPHICS_BACKEND -u CX_GRAPHICS_BACKEND
                -u CX_APPLEGPTK_LIBD3DSHARED_PATH -u WINEMSYNC -u ROSETTA_ADVERTISE_AVX -u WINE_SIMULATE_WRITECOPY
                WINEPREFIX="$WINEPREFIX" WINEDEBUG="${WINEDEBUG:-fixme-all}")
     # GStreamer for WMA voice lines (scripts/fetch-gstreamer.py, #94). winegstreamer

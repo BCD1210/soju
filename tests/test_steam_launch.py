@@ -149,6 +149,20 @@ class SteamLaunchTests(unittest.TestCase):
         self.assertIn('steam_launch.py" watch', text)
         self.assertEqual(text.count('${STEAM_WATCH[@]+"${STEAM_WATCH[@]}"}'), 2)
         self.assertEqual(text.count('exec "${STEAM_WATCH[@]}"'), 2)   # a cold start, in both Steam modes
+        self.assertIn("unset SOJU_DYLD_FALLBACK_LIBRARY_PATH", text)
+
+    def test_child_env_restores_dyld_for_gptk_wine_without_touching_env_wrapper(self):
+        with tempfile.TemporaryDirectory() as d:
+            engine = Path(d) / "cx26-engine-steam"
+            (engine / "bin").mkdir(parents=True)
+            (engine / "lib").mkdir(parents=True)
+            wine = engine / "bin/wine"
+            wine.write_text("#!/bin/bash\nexit 0\n")
+            with patch.dict(os.environ, {}, clear=False):
+                os.environ.pop("DYLD_FALLBACK_LIBRARY_PATH", None)
+                os.environ.pop("SOJU_DYLD_FALLBACK_LIBRARY_PATH", None)
+                self.assertEqual(sl.child_env([str(wine)])["DYLD_FALLBACK_LIBRARY_PATH"], f"{engine / 'lib'}:/usr/lib")
+                self.assertNotIn("DYLD_FALLBACK_LIBRARY_PATH", sl.child_env(["env", "-u", "DYLD_FALLBACK_LIBRARY_PATH"]))
 
 
 if __name__ == "__main__":

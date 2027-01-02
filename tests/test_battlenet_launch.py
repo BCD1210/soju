@@ -68,6 +68,24 @@ class BattleNetLaunchTests(unittest.TestCase):
         text = (ROOT / "scripts/play.sh").read_text()
         self.assertIn('battlenet_launch.py" watch', text)
         self.assertIn('exec "${BN_WATCH[@]}" --seconds 150', text)
+        self.assertEqual(text.count('export WINE_DOCK_REOPEN_CMD="$DYLD_REOPEN_ENV '), 3)
+
+    def test_child_env_restores_dyld_fallback_library_path(self):
+        engine = self.bottle / "cx26-engine"
+        (engine / "bin").mkdir(parents=True)
+        (engine / "lib").mkdir(parents=True)
+        wine = engine / "bin/wine"
+        wine.write_text("#!/bin/bash\nexit 0\n")
+        old_dyld = os.environ.pop("DYLD_FALLBACK_LIBRARY_PATH", None)
+        old_soju = os.environ.pop("SOJU_DYLD_FALLBACK_LIBRARY_PATH", None)
+        try:
+            self.assertEqual(bl.child_env([str(wine)])["DYLD_FALLBACK_LIBRARY_PATH"], f"{engine / 'lib'}:/usr/lib")
+            os.environ["SOJU_DYLD_FALLBACK_LIBRARY_PATH"] = "/custom/lib:/gst/lib:/usr/lib"
+            self.assertEqual(bl.child_env([str(wine)])["DYLD_FALLBACK_LIBRARY_PATH"], "/custom/lib:/gst/lib:/usr/lib")
+        finally:
+            if old_dyld is not None: os.environ["DYLD_FALLBACK_LIBRARY_PATH"] = old_dyld
+            if old_soju is not None: os.environ["SOJU_DYLD_FALLBACK_LIBRARY_PATH"] = old_soju
+            else: os.environ.pop("SOJU_DYLD_FALLBACK_LIBRARY_PATH", None)
 
 
 if __name__ == "__main__":

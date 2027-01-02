@@ -15,6 +15,7 @@ Also used by scripts/play-stats.py: outcome(text, appid) gives the reason sent w
 """
 from contextlib import suppress
 import os
+from pathlib import Path
 import re
 import subprocess
 import sys
@@ -99,6 +100,22 @@ def mark_of(path):
         return (0, 0)
 
 
+def child_env(command):
+    """Restore DYLD_FALLBACK_LIBRARY_PATH stripped by macOS SIP across /usr/bin/python3 or /usr/bin/env (#315)."""
+    env = os.environ.copy()
+    if not env.get("DYLD_FALLBACK_LIBRARY_PATH"):
+        fallback = env.get("SOJU_DYLD_FALLBACK_LIBRARY_PATH", "")
+        if not fallback and command and "/" in command[0]:
+            exe = Path(command[0])
+            for candidate in (exe, exe.resolve()):
+                if candidate.parent.name == "bin" and (candidate.parent.parent / "lib").is_dir():
+                    fallback = f"{candidate.parent.parent / 'lib'}:/usr/lib"
+                    break
+        if fallback:
+            env["DYLD_FALLBACK_LIBRARY_PATH"] = fallback
+    return env
+
+
 def watch(steam_dir, appid, command, seconds=60, waiting_after=15, show=None, signin_after=40,
           poll=1.0, clock=time.monotonic, sleep=time.sleep, resend=None, resend_after=25):
     """Follow one start in Steam's log. Steam's window is brought forward when it waits for the player
@@ -110,7 +127,7 @@ def watch(steam_dir, appid, command, seconds=60, waiting_after=15, show=None, si
     conn = os.path.join(steam_dir, "logs", "connection_log.txt")
     mark = mark_of(log)
     # The command can become Steam itself. Watch its log even if it stays open.
-    handoff = subprocess.Popen(command) if command else None
+    handoff = subprocess.Popen(command, env=child_env(command)) if command else None
     begun = clock()
     since = on_since = None
     resent = False

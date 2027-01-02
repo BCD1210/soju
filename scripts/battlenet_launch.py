@@ -18,6 +18,7 @@ Also used by scripts/play-stats.py: reason(bottle, uid, since) gives the word se
 """
 import glob
 import os
+from pathlib import Path
 import re
 import subprocess
 import sys
@@ -85,10 +86,26 @@ MESSAGES = {
 }
 
 
+def child_env(command):
+    """Restore DYLD_FALLBACK_LIBRARY_PATH stripped by macOS SIP across /usr/bin/python3 or /usr/bin/env (#315)."""
+    env = os.environ.copy()
+    if not env.get("DYLD_FALLBACK_LIBRARY_PATH"):
+        fallback = env.get("SOJU_DYLD_FALLBACK_LIBRARY_PATH", "")
+        if not fallback and command and "/" in command[0]:
+            exe = Path(command[0])
+            for candidate in (exe, exe.resolve()):
+                if candidate.parent.name == "bin" and (candidate.parent.parent / "lib").is_dir():
+                    fallback = f"{candidate.parent.parent / 'lib'}:/usr/lib"
+                    break
+        if fallback:
+            env["DYLD_FALLBACK_LIBRARY_PATH"] = fallback
+    return env
+
+
 def watch(bottle, uid, command, seconds=60, waiting_after=15, signin_after=60, show=None,
           poll=1.0, clock=time.monotonic, sleep=time.sleep, now=time.time):
     since = now() - 2
-    code = subprocess.call(command) if command else 0
+    code = subprocess.call(command, env=child_env(command)) if command else 0
     if code != 0:
         return code
     begun = clock()
