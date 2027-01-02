@@ -423,19 +423,24 @@ class LibraryTests(unittest.TestCase):
         runners = [['/usr/bin/env', 'python3']]
         if Path('/usr/bin/python3').is_file():
             runners.append(['/usr/bin/python3'])
+        sip_strips = subprocess.run(
+            ['/usr/bin/env', 'python3', '-c', 'import os,sys;sys.exit(bool(os.environ.get("DYLD_FALLBACK_LIBRARY_PATH")))'],
+            env={**base_env, 'DYLD_FALLBACK_LIBRARY_PATH': '/probe'}, capture_output=True
+        ).returncode == 0
         for runner in runners:
-            # 1) Standalone invocation via SIP-protected binary derives <engine>/lib:/usr/lib from argv[1].
+            # 1) Standalone invocation when DYLD_FALLBACK_LIBRARY_PATH is absent (or stripped by SIP) derives <engine>/lib:/usr/lib.
+            env1 = {**base_env, 'DYLD_FALLBACK_LIBRARY_PATH': '/stripped-by-sip'} if sip_strips else base_env
             derived = subprocess.run([*runner, str(ROOT / 'scripts/gog-launch.py'), str(wine)],
-                                     env={**base_env, 'DYLD_FALLBACK_LIBRARY_PATH': '/stripped-by-sip'},
-                                     capture_output=True, text=True)
+                                     env=env1, capture_output=True, text=True)
             self.assertEqual(derived.returncode, 0, derived.stderr)
             self.assertEqual(derived.stdout.strip(), f"{engine / 'lib'}:/usr/lib")
             # 2) play.sh invocation preserves full $ENGINE/lib:$CX_GST/lib:/usr/lib via SOJU_DYLD_FALLBACK_LIBRARY_PATH.
             want = f"{engine / 'lib'}:{self.base / 'gstreamer/lib'}:/usr/lib"
+            env2 = {**base_env, 'SOJU_DYLD_FALLBACK_LIBRARY_PATH': want}
+            if sip_strips:
+                env2['DYLD_FALLBACK_LIBRARY_PATH'] = want
             carried = subprocess.run([*runner, str(ROOT / 'scripts/gog-launch.py'), str(wine)],
-                                     env={**base_env, 'DYLD_FALLBACK_LIBRARY_PATH': want,
-                                          'SOJU_DYLD_FALLBACK_LIBRARY_PATH': want},
-                                     capture_output=True, text=True)
+                                     env=env2, capture_output=True, text=True)
             self.assertEqual(carried.returncode, 0, carried.stderr)
             self.assertEqual(carried.stdout.strip(), want)
 
